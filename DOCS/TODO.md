@@ -2,6 +2,8 @@
 
 ## Next
 
+- [ ] Merge PR 1 and release (bump `VERSION`, build, installer): the installed v0.1.0 cannot connect to PTU 5.0.205
+- [ ] After each game patch: re-extract `proto/` and check for new fields (x,y,z position would be useful to SC Locator)
 - [ ] See quantum travel and tracked-contract data live, and check the Location panel while travelling
 - [ ] Try the new Scanning, Mining, Salvage and Head tracking buttons in game
 - [ ] Release v0.1.1 and test the in-app update on the installed 0.1.0 (download, checksum, silent install, restart)

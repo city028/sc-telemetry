@@ -1,10 +1,10 @@
 # Star Citizen Local Telemetry API: Findings
 
-Nov 22, 2026 · CityGamer
+Nov 22, 2026 · CityGamer · updated Dec 18, 2026 for PTU 5.0.205
 
 ## Overview
 
-The Star Citizen client has a local API. It is off by default. When switched on, the game runs a gRPC server on `127.0.0.1:2942`. That server streams live character and ship state at about 19 updates per second, and it can trigger 112 in-game actions on request.
+The Star Citizen client has a local API. It is off by default. When switched on, the game runs a gRPC server on `127.0.0.1:2942`. That server streams live character and ship state at about 19 updates per second, and it can trigger 191 in-game actions on request. Since PTU 5.0.205 (Dec 2026) every call needs a passphrase, and the stream also carries location, quantum travel, tracked contract and game performance data.
 
 The API appears to be built for sim hardware and companion apps. The game log tags it `[Haptic]`, and the stream includes a force-feedback frame for sticks. It enables dashboards, button boxes, motion rigs and stream overlays without screen-scraping or key-press macros.
 
@@ -12,15 +12,29 @@ The API appears to be built for sim hardware and companion apps. The game log ta
 | --- | --- |
 | How to enable | `server.game.telemetry.enabled = 1` in `user.cfg`, then restart the game |
 | Endpoint | `127.0.0.1:2942`, TCP, reachable only from the same PC |
-| Protocol | gRPC over plain HTTP/2: no TLS, no authentication |
+| Protocol | gRPC over plain HTTP/2, no TLS; since PTU 5.0.205 every call needs `authorization: Bearer <passphrase>` |
 | Service | `sc.game.telemetry.v1.GameTelemetryService` |
 | Methods | 3: `TelemetryStream`, `ListTriggerableActions`, `TriggerGameAction` |
 | Stream rate observed | About 19 messages per second |
-| Triggerable actions | 112, in 11 categories |
+| Triggerable actions | 191, in 17 categories (112 in 11 before Dec 2026) |
 | Self-description (reflection) | Disabled; the full schema was recovered from the game executable |
-| Build tested | PTU build 13248297, 22 Nov 2026 |
+| Builds tested | PTU 13248297 (22 Nov 2026); PTU 5.0.205.26720, build 13461600 (18 Dec 2026) |
 
 All three methods were tested against a running game. The stream and the action list work; triggering `toggle_flashlight` turned the flashlight on in game.
+
+## Changes in PTU 5.0.205 (18 Dec 2026)
+
+Tested on PTU 5.0.205.26720 (build 13461600). The descriptors were extracted again from `StarCitizen.exe` (`types.proto` is now 10,971 bytes, `api.proto` 1,742 bytes) and every live response decoded cleanly against them.
+
+- **Passphrase.** Every call without the gRPC metadata `authorization: Bearer <passphrase>` fails with `UNAUTHENTICATED` (status 16) and the message "Missing or wrong telemetry passphrase. Send 'authorization: Bearer <passphrase>'." The passphrase is shown in game under Settings, Game Telemetry Passphrase (three words joined by dashes), with a button to regenerate it. `Game.log` logs `<GameTelemetry> New telemetry passphrase made` when one is created. It stays the same across game restarts (checked 18 Dec 2026; the line was not logged again) until regenerated. The log still says `Secured: False`: there is no TLS.
+- **Stream field 1, `header`** (`FrameHeader`): `sequence` (uint64, counts every frame the game produced; jumps between messages show frames this client did not get) and `game_time_unix_ms` (int64, wall-clock time of the frame).
+- **Stream field 9, `game`** (`GameFrame`): game `state` (`FRONT_END`, `LOADING`, `IN_GAME`), `menu_open`, `game_mode` (seen: `SC_Default`) and `debug`: client FPS and frame, main-thread, render-thread and GPU times; VRAM used and budget; ping, packet loss and bandwidth; server FPS and frame times; `universe_time_unix_ms`; `shard_id` (seen: `ptu_use1b_13459838_010`) and `shard_name`.
+- **Location, `actor.state.location`** (`ActorLocation`): `hierarchy`, a list of `{id, display_name}` from the system down to the current place; `jurisdiction` `{id, display_name}`; `armistice_zone` (bool). Seen: `Nyx System › Nyx › People's Service Station Lambda`, jurisdiction `Ungoverned` (`UnclaimedSpace`), later `People's Alliance` with `armistice_zone` true. There are **no coordinates**: location is names only.
+- **Quantum travel, `vehicle.state.quantum_travel`** (`VehicleQuantumTravel`): `state` (`OFF`, `IDLE`, `ALIGNING`, `TRAVELING`, `COOLDOWN`), `spool_ratio`, `calibration_ratio`, `destination` `{id, display_name}`, `eta_seconds`, `remaining_distance_m` (double). From the schema; not yet seen live.
+- **Other new actor fields:** `operator_mode` (`INACTIVE`, `FLIGHT`, `COMBAT`, `TURRET`, `MISSILE`, `SCANNING`, `MINING`, `QUANTUM_NAVIGATION`, `REFUEL`, `SALVAGE`), `tracked_contract` (`revision`, and `details`: `contract_id`, `title`, `giver_name`, `current_objective.text`, `objectives_completed`, `objectives_total`, `ends_at_unix_ms`), `crime_stat` (uint32) and `player_name` (the handle).
+- **Now optional** (absent rather than 0 when unknown): `quantum_fuel`, `altitude`, `vehicle.state.health`.
+- **Blueprints: none.** Neither the stream schema nor the action list has anything about blueprints or crafting. `StarCitizen.exe` does contain a `BlueprintLibraryService` with `QueryBlueprintEntries`, but that is the game's online backend service (TLS to Cloud Imperium), not this local API.
+- **Actions:** 191 in 17 categories, see [Triggerable actions](#triggerable-actions). New categories: `spaceship_salvage` (16), `spaceship_mining` (6), `spaceship_scanning` (3), `player_input_optical_tracking` (7), `player_choice` (1, `pc_pit_inventory`). Holdable actions are now `v_invoke_ping`, `v_scanning_trigger_scan`, `v_ifcs_speed_limiter_up`, `v_ifcs_speed_limiter_down` and `foip_viewownplayer`.
 
 ## Quick start
 
@@ -40,7 +54,8 @@ One config line and a restart turn the API on; the log confirms it.
       Endpoint '127.0.0.1:2942' Secured: False
    <GameTelemetry> Local services server is running on 127.0.0.1:2942
    ```
-4. Connect any gRPC client to `127.0.0.1:2942` (plaintext) using the `.proto` files in the appendix. Or use the tools from this investigation (Node.js, no packages needed):
+4. Copy the passphrase from the game's settings (Game Telemetry Passphrase). Send it on every call as the metadata `authorization: Bearer <passphrase>`; the tools below read it from the environment variable `SC_TELEMETRY_PASSPHRASE`.
+5. Connect any gRPC client to `127.0.0.1:2942` (plaintext) using the `.proto` files in the appendix. Or use the tools from this investigation (Node.js, no packages needed):
 
    ```
    node tools/live.js proto list
@@ -62,11 +77,11 @@ Port scanning was a dead end. The game log named the endpoint, and the schema ca
 
 ## Transport and security
 
-The API is plain, unauthenticated gRPC, reachable only from the PC running the game.
+The API is plain gRPC without TLS, reachable only from the PC running the game. Since PTU 5.0.205 it needs a passphrase.
 
 - **Transport:** gRPC over HTTP/2 without TLS ("h2c", prior knowledge). The log states `Secured: False`.
 - **Binding:** `127.0.0.1` only. Other machines on the network cannot connect unless something on the PC forwards the port.
-- **Authentication:** none. Any program on the PC can read the stream and trigger actions, including `v_self_destruct` and `v_eject`.
+- **Authentication:** since PTU 5.0.205, a passphrase sent as `authorization: Bearer <passphrase>` on every call; without it every call fails with `UNAUTHENTICATED`. Before that there was none. The passphrase travels in clear text over the loopback connection.
 - **Browsers:** a web page cannot call it directly, because browsers do not expose raw HTTP/2 trailers. A small local bridge is needed (see Tooling).
 - **Game-side limits:** `TriggerGameAction` can return `RATE_LIMITED`, `FILTERED` and `MAP_INACTIVE`. This suggests the game throttles and filters actions, but the exact limits were not measured.
 
@@ -98,7 +113,7 @@ Each status name has the prefix `TRIGGER_GAME_ACTION_STATUS_`, left out above. T
 
 ## Telemetry stream data
 
-Each stream message is a `TelemetryStreamResponse` holding up to six frames: actor, vehicle, weapons, events, force feedback and turret. While on foot, each message carried only the actor frame (97 bytes). The schema uses proto3, so a field that is zero, false or empty is left out of the message.
+Each stream message is a `TelemetryStreamResponse` holding a header and up to seven frames: actor, vehicle, weapons, events, force feedback, turret and (since Dec 2026) game. While on foot, each message carried only the actor frame (97 bytes). The schema uses proto3, so a field that is zero, false or empty is left out of the message.
 
 | Frame (field no.) | Main contents |
 | --- | --- |
@@ -108,6 +123,8 @@ Each stream message is a `TelemetryStreamResponse` holding up to six frames: act
 | `events` (5) | List of game events since the last message |
 | `force_feedback` (7) | Stick resistance and damping per axis, gunfire, stick shaker |
 | `turret` (8) | Turret light amplification on or off |
+| `header` (1) | Since Dec 2026: frame sequence number and time |
+| `game` (9) | Since Dec 2026: game state, menu, mode, performance, network, shard |
 
 ### Field reference
 
@@ -144,28 +161,42 @@ Each stream message is a `TelemetryStreamResponse` holding up to six frames: act
 | `force_feedback.angular`, `linear` | x, y, z each with `resistance`, `damping` | For force-feedback sticks |
 | `force_feedback.gunfire`, `stick_shaker` | float |  |
 | `turret.light_amplification` | bool |  |
+| `header.sequence`, `header.game_time_unix_ms` | uint64, int64 | Since Dec 2026: frame counter and wall-clock time in ms |
+| `actor.state.location.hierarchy[]` | `id`, `display_name` | Since Dec 2026: system, then body or star, then place; names only, no coordinates |
+| `actor.state.location.jurisdiction`, `armistice_zone` | `id`/`display_name`, bool | Since Dec 2026 |
+| `actor.state.operator_mode` | enum | Since Dec 2026: `FLIGHT`, `COMBAT`, `TURRET`, `MISSILE`, `SCANNING`, `MINING`, `QUANTUM_NAVIGATION`, `REFUEL`, `SALVAGE`, `INACTIVE` |
+| `actor.state.tracked_contract` | `revision`, `details` | Since Dec 2026: title, giver, current objective, objectives done / total, end time |
+| `actor.state.crime_stat`, `player_name` | uint32, string | Since Dec 2026 |
+| `vehicle.state.quantum_travel` | state, ratios, destination, ETA, distance | Since Dec 2026 |
+| `game.state`, `menu_open`, `game_mode`, `debug` | see above | Since Dec 2026 (stream field 9) |
 
 Enum values are shown without their type prefix (for example `ACTOR_LOCOMOTION_STATE_ON_FOOT` is shown as `ON_FOOT`). Only the actor frame has been seen with real data so far; the others are described from the schema.
 
 ## Triggerable actions
 
-`ListTriggerableActions` returned 112 actions in 11 categories. Only one, `v_invoke_ping` (radar ping), can be held with `hold_ms`.
+`ListTriggerableActions` returned 191 actions in 17 categories on PTU 5.0.205 (112 in 11 on the November build). Five can be held with `hold_ms` (marked holdable).
 
 | Category | Count | Actions |
 | --- | --- | --- |
-| `player_emotes` | 34 | `emote_agree`, `angry`, `atease`, `attention`, `blah`, `bored`, `bow`, `burp`, `cheer`, `chicken`, `clap`, `come`, `cry`, `dance`, `disagree`, `failure`, `flex`, `flirt`, `gasp`, `gloat`, `greet`, `laugh`, `launch`, `point`, `rude`, `salute`, `sit`, `sleep`, `smell`, `taunt`, `threaten`, `wait`, `wave`, `whistle` (all prefixed `emote_`) |
-| `spaceship_movement` | 27 | `v_atc_request`; landing system toggle / deploy / retract; advanced HUD on / off / toggle; G-safe toggle / on / off; proximity assist on / off / toggle; `v_ifcs_reset_gmeter_max`; `v_ifcs_toggle_esp`; vector decoupling on / off / toggle; master mode cycle / set NAV / set SCM; transform cycle / deploy / retract; VTOL on / off / toggle |
-| `seat_general` | 17 | `v_eject`, `v_emergency_exit`; enter remote turret 1 / 2 / 3; light amplification on / off / toggle; operator mode cycle back / forward; set flight, guns, mining, quantum, refuel, salvage or scan mode |
-| `spaceship_power` | 12 | Power on / off / toggle for the whole ship, shields, thrusters and weapons |
-| `spaceship_general` | 11 | `v_flightready`, `v_self_destruct`; open / close / toggle all doors; lock / unlock / toggle all door locks; lock / unlock / toggle all ports |
-| `player` | 4 | `mobiglas`, `toggle_flashlight`, `v_starmap`, `visor_wipe` |
-| `lights_controller` | 3 | `v_lights`, `v_lights_on`, `v_lights_off` |
+| `spaceship_movement` | 51 | `v_atc_request`, `v_atc_loading_area_request`, `v_toggle_landing_system`, `v_deploy_landing_system`, `v_retract_landing_system`, `v_flight_advanced_hud_off`, `v_flight_advanced_hud_on`, `v_flight_advanced_hud_toggle`, `v_ifcs_toggle_gforce_safety`, `v_ifcs_gsafe_on`, `v_ifcs_gsafe_off`, `v_ifcs_command_off`, `v_ifcs_command_on`, `v_ifcs_command_toggle`, `v_ifcs_core_off`, `v_ifcs_core_on`, `v_ifcs_core_toggle`, `v_ifcs_gravity_compensation_off`, `v_ifcs_gravity_compensation_on`, `v_ifcs_gravity_compensation_toggle`, `v_ifcs_proximity_assist_off`, `v_ifcs_proximity_assist_on`, `v_ifcs_proximity_assist_toggle`, `v_ifcs_reset_gmeter_max`, `v_ifcs_speed_limiter_off`, `v_ifcs_speed_limiter_on`, `v_ifcs_speed_limiter_toggle`, `v_ifcs_speed_limiter_down` (holdable), `v_ifcs_speed_limiter_up` (holdable), `v_ifcs_stability_off`, `v_ifcs_stability_on`, `v_ifcs_stability_toggle`, `v_ifcs_toggle_esp`, `v_ifcs_vector_decoupling_off`, `v_ifcs_vector_decoupling_on`, `v_ifcs_vector_decoupling_toggle`, `v_ifcs_wind_compensation_off`, `v_ifcs_wind_compensation_on`, `v_ifcs_wind_compensation_toggle`, `v_ifcs_throttle_swap_mode`, `v_ifcs_throttle_set_sticky`, `v_ifcs_throttle_set_normal`, `v_master_mode_cycle`, `v_master_mode_set_nav`, `v_master_mode_set_scm`, `v_transform_cycle`, `v_transform_deploy`, `v_transform_retract`, `v_vtol_off`, `v_vtol_on`, `v_vtol_toggle` |
+| `player_emotes` | 34 | `emote_agree`, `emote_angry`, `emote_atease`, `emote_attention`, `emote_blah`, `emote_bored`, `emote_bow`, `emote_burp`, `emote_cheer`, `emote_chicken`, `emote_clap`, `emote_come`, `emote_cry`, `emote_dance`, `emote_disagree`, `emote_failure`, `emote_flex`, `emote_flirt`, `emote_gasp`, `emote_gloat`, `emote_greet`, `emote_laugh`, `emote_launch`, `emote_point`, `emote_rude`, `emote_salute`, `emote_sit`, `emote_sleep`, `emote_smell`, `emote_taunt`, `emote_threaten`, `emote_wait`, `emote_wave`, `emote_whistle` |
+| `seat_general` | 26 | `v_close_all_doors`, `v_lock_all_doors`, `v_lock_all_ports`, `v_open_all_doors`, `v_toggle_all_doorlocks`, `v_toggle_all_doors`, `v_toggle_all_portlocks`, `v_unlock_all_doors`, `v_unlock_all_ports`, `v_eject`, `v_emergency_exit`, `v_enter_remote_turret_1`, `v_enter_remote_turret_2`, `v_enter_remote_turret_3`, `v_light_amplification_off`, `v_light_amplification_on`, `v_light_amplification_toggle`, `v_operator_mode_cycle_back`, `v_operator_mode_cycle_forward`, `v_set_flight_mode`, `v_set_guns_mode`, `v_set_mining_mode`, `v_set_quantum_mode`, `v_set_refuel_mode`, `v_set_salvage_mode`, `v_set_scan_mode` |
+| `spaceship_weapons` | 21 | `v_weapon_gimbals_state_set_locked`, `v_weapon_gimbals_state_set_unlocked`, `v_weapon_gimbals_state_toggle`, `v_weapon_pip_combination_type_set_combined_weapon_group`, `v_weapon_pip_combination_type_set_single`, `v_weapon_pip_combination_type_toggle`, `v_weapon_pip_fade_off`, `v_weapon_pip_fade_on`, `v_weapon_pip_fade_toggle`, `v_weapon_pip_prec_line_off`, `v_weapon_pip_prec_line_on`, `v_weapon_pip_prec_line_toggle`, `v_weapon_pip_set_lag`, `v_weapon_pip_set_lead`, `v_weapon_pip_toggle_lead_lag`, `v_weapon_staggered_fire_off`, `v_weapon_staggered_fire_on`, `v_weapon_staggered_fire_toggle`, `v_weapon_ui_scale_off`, `v_weapon_ui_scale_on`, `v_weapon_ui_scale_toggle` |
+| `spaceship_salvage` | 16 | `v_salvage_toggle_gimbal_mode`, `v_salvage_reset_gimbal`, `v_salvage_increase_beam_spacing`, `v_salvage_decrease_beam_spacing`, `v_salvage_toggle_beam_spacing_axis`, `v_salvage_focus_all_heads`, `v_salvage_focus_left`, `v_salvage_focus_right`, `v_salvage_focus_fracture`, `v_salvage_focus_disintegrate`, `v_salvage_cycle_modifiers_focused`, `v_salvage_cycle_modifiers_left`, `v_salvage_cycle_modifiers_right`, `v_salvage_cycle_modifiers_structural`, `tractor_beam_vehicle_increase_distance`, `tractor_beam_vehicle_decrease_distance` |
+| `spaceship_power` | 12 | `v_power_set_off`, `v_power_set_on`, `v_power_set_shields_off`, `v_power_set_shields_on`, `v_power_set_thrusters_off`, `v_power_set_thrusters_on`, `v_power_set_weapons_off`, `v_power_set_weapons_on`, `v_power_toggle`, `v_power_toggle_shields`, `v_power_toggle_thrusters`, `v_power_toggle_weapons` |
+| `player_input_optical_tracking` | 7 | `foip_cyclechannel`, `foip_viewownplayer` (holdable), `headtrack_enabled`, `headtrack_recenter_device`, `hmd_recenter`, `hmd_theater_mode_toggle`, `hmd_toggle` |
+| `spaceship_mining` | 6 | `v_toggle_mining_laser_type`, `v_mining_use_consumable1`, `v_mining_use_consumable2`, `v_mining_use_consumable3`, `v_mining_use_permanent_modifier`, `v_jettison_volatile_cargo` |
+| `player` | 5 | `mobiglas`, `toggleEquipHelmet`, `toggle_flashlight`, `v_starmap`, `visor_wipe` |
+| `lights_controller` | 3 | `v_lights`, `v_lights_off`, `v_lights_on` |
+| `spaceship_scanning` | 3 | `v_scanning_trigger_scan` (holdable), `v_inc_scan_focus_level`, `v_dec_scan_focus_level` |
+| `spaceship_general` | 2 | `v_flightready`, `v_self_destruct` |
+| `player_choice` | 1 | `pc_pit_inventory` |
 | `spaceship_docking` | 1 | `v_toggle_docking_request` |
 | `spaceship_quantum` | 1 | `v_toggle_qdrive_engagement` |
 | `spaceship_radar` | 1 | `v_invoke_ping` (holdable) |
 | `spaceship_target_hailing` | 1 | `v_target_hail` |
 
-Some names above are shortened; `ListTriggerableActions` returns the exact names. Ship actions likely return `MAP_INACTIVE` when not seated in a ship; this was not tested.
+The full list with categories is in `actions.json`. Ship actions likely return `MAP_INACTIVE` when not seated in a ship; this was not tested.
 
 **Take care with:** `v_self_destruct`, `v_eject` and `v_emergency_exit`. Any program on the PC can send these while the API is enabled.
 
@@ -199,7 +230,7 @@ This is an unofficial, undocumented feature, found in a test build; expect it to
 - **Ship data not yet seen:** only the actor frame has been observed live (on foot). Vehicle, weapons, events, force-feedback and turret frames are known from the schema but not yet confirmed with real data.
 - **Units unknown:** speed, altitude, fuel, hull health and shield values have no units in the schema. The dashboard assumes m/s, metres and °C, as the game HUD uses; fuel, hull and shields are shown raw.
 - **Action limits untested:** when `RATE_LIMITED`, `FILTERED` and `MAP_INACTIVE` occur has not been measured.
-- **Security:** while enabled, any program on the PC can read the character's state and trigger actions, including self-destruct. There is no authentication.
+- **Security:** while enabled, any program on the PC that has the passphrase can read the character's state and trigger actions, including self-destruct.
 
 ### Open questions
 
@@ -208,14 +239,15 @@ This is an unofficial, undocumented feature, found in a test build; expect it to
 - [ ] Measure the rate limit for `TriggerGameAction`
 - [ ] Check whether the stream rate changes in a ship (about 19 per second on foot)
 - [ ] Check whether the API appears on LIVE builds
+- [ ] See quantum travel and tracked-contract data live
 
 ## Appendix: recovered .proto files
 
-Both files were decoded from the descriptors built into `StarCitizen.exe` (PTU build 13248297). Every live response decoded cleanly against them. They work with any gRPC toolkit, for example `protoc` or `grpcurl -proto`.
+Both files were decoded from the descriptors built into `StarCitizen.exe` (PTU 5.0.205, build 13461600). Every live response decoded cleanly against them. They work with any gRPC toolkit, for example `protoc` or `grpcurl -proto`.
 
 ### api.proto
 
-```protobuf
+```proto
 // file: sc/game/telemetry/v1/api.proto
 syntax = "proto3";
 package sc.game.telemetry.v1;
@@ -242,12 +274,14 @@ message TelemetryStreamRequest {
 }
 
 message TelemetryStreamResponse {
+  .sc.game.telemetry.v1.FrameHeader header = 1;
   .sc.game.telemetry.v1.VehicleFrame vehicle = 3;
   .sc.game.telemetry.v1.WeaponsFrame weapons = 4;
   .sc.game.telemetry.v1.EventsFrame events = 5;
   .sc.game.telemetry.v1.ActorFrame actor = 6;
   .sc.game.telemetry.v1.ForceFeedbackFrame force_feedback = 7;
   .sc.game.telemetry.v1.TurretFrame turret = 8;
+  .sc.game.telemetry.v1.GameFrame game = 9;
 }
 
 message TriggerGameActionRequest {
@@ -276,7 +310,7 @@ message ListTriggerableActionsResponse {
 
 ### types.proto
 
-```protobuf
+```proto
 // file: sc/game/telemetry/v1/types.proto
 syntax = "proto3";
 package sc.game.telemetry.v1;
@@ -316,6 +350,36 @@ enum ActorCrewRole {
   ACTOR_CREW_ROLE_PILOT = 1;
   ACTOR_CREW_ROLE_GUNNER = 2;
   ACTOR_CREW_ROLE_CREW = 3;
+}
+
+enum ActorOperatorMode {
+  ACTOR_OPERATOR_MODE_UNSPECIFIED = 0;
+  ACTOR_OPERATOR_MODE_INACTIVE = 1;
+  ACTOR_OPERATOR_MODE_FLIGHT = 2;
+  ACTOR_OPERATOR_MODE_COMBAT = 3;
+  ACTOR_OPERATOR_MODE_TURRET = 4;
+  ACTOR_OPERATOR_MODE_MISSILE = 5;
+  ACTOR_OPERATOR_MODE_SCANNING = 6;
+  ACTOR_OPERATOR_MODE_MINING = 7;
+  ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION = 8;
+  ACTOR_OPERATOR_MODE_REFUEL = 9;
+  ACTOR_OPERATOR_MODE_SALVAGE = 11;
+}
+
+enum QuantumTravelState {
+  QUANTUM_TRAVEL_STATE_UNSPECIFIED = 0;
+  QUANTUM_TRAVEL_STATE_OFF = 1;
+  QUANTUM_TRAVEL_STATE_IDLE = 2;
+  QUANTUM_TRAVEL_STATE_ALIGNING = 3;
+  QUANTUM_TRAVEL_STATE_TRAVELING = 4;
+  QUANTUM_TRAVEL_STATE_COOLDOWN = 5;
+}
+
+enum GameState {
+  GAME_STATE_UNSPECIFIED = 0;
+  GAME_STATE_FRONT_END = 1;
+  GAME_STATE_LOADING = 2;
+  GAME_STATE_IN_GAME = 3;
 }
 
 message Availability {
@@ -381,10 +445,10 @@ message VehicleFlight {
 message VehicleFlightInstruments {
   float speed = 1;
   float hydrogen_fuel = 2;
-  float quantum_fuel = 3;
+  optional float quantum_fuel = 3;
   optional .sc.game.telemetry.v1.Gauge g_meter = 4;
   .sc.game.telemetry.v1.VehicleThrusterBoost boost = 5;
-  float altitude = 6;
+  optional float altitude = 6;
   float radar_altitude = 7;
   float vertical_speed_indicator = 8;
   float atmospheric_density = 9;
@@ -453,8 +517,9 @@ message VehicleState {
   optional .sc.game.telemetry.v1.VehicleFlight flight = 8;
   optional .sc.game.telemetry.v1.VehiclePowerState power = 9;
   optional .sc.game.telemetry.v1.VehicleShields shields = 10;
-  float health = 11;
+  optional float health = 11;
   optional .sc.game.telemetry.v1.VehicleMasterModeState master_mode = 12;
+  optional .sc.game.telemetry.v1.VehicleQuantumTravel quantum_travel = 13;
 }
 
 message VehicleFrame {
@@ -532,6 +597,26 @@ message ForceFeedbackFrame {
   float stick_shaker = 5;
 }
 
+message LocationName {
+  string id = 1;
+  string display_name = 2;
+}
+
+message ActorLocation {
+  repeated .sc.game.telemetry.v1.LocationName hierarchy = 1;
+  optional .sc.game.telemetry.v1.LocationName jurisdiction = 2;
+  bool armistice_zone = 3;
+}
+
+message VehicleQuantumTravel {
+  .sc.game.telemetry.v1.QuantumTravelState state = 1;
+  float spool_ratio = 2;
+  float calibration_ratio = 3;
+  optional .sc.game.telemetry.v1.LocationName destination = 4;
+  optional float eta_seconds = 5;
+  optional double remaining_distance_m = 6;
+}
+
 message ActorVitals {
   .sc.game.telemetry.v1.Gauge health = 1;
   .sc.game.telemetry.v1.Gauge oxygen = 2;
@@ -550,11 +635,35 @@ message ActorEnvironment {
   bool breathable_atmosphere = 3;
 }
 
+message ContractObjective {
+  string text = 1;
+}
+
+message ContractDetails {
+  string contract_id = 1;
+  string title = 2;
+  string giver_name = 3;
+  optional .sc.game.telemetry.v1.ContractObjective current_objective = 4;
+  uint32 objectives_completed = 5;
+  uint32 objectives_total = 6;
+  optional int64 ends_at_unix_ms = 7;
+}
+
+message ActorContract {
+  uint32 revision = 1;
+  optional .sc.game.telemetry.v1.ContractDetails details = 2;
+}
+
 message ActorState {
   .sc.game.telemetry.v1.ActorLocomotionState locomotion = 1;
   .sc.game.telemetry.v1.ActorCrewRole crew_role = 2;
   string seat_name = 3;
   int64 uec_balance = 4;
+  optional .sc.game.telemetry.v1.ActorOperatorMode operator_mode = 5;
+  optional .sc.game.telemetry.v1.ActorLocation location = 6;
+  optional .sc.game.telemetry.v1.ActorContract tracked_contract = 7;
+  uint32 crime_stat = 8;
+  string player_name = 9;
 }
 
 message ActorFrame {
@@ -565,5 +674,50 @@ message ActorFrame {
 
 message TurretFrame {
   bool light_amplification = 1;
+}
+
+message FrameHeader {
+  uint64 sequence = 1;
+  int64 game_time_unix_ms = 2;
+}
+
+message VideoMemory {
+  uint32 used_mb = 1;
+  uint32 budget_mb = 2;
+}
+
+message NetworkStats {
+  float ping_ms = 1;
+  float packet_loss_percent = 2;
+  uint32 bits_per_second_in = 3;
+  uint32 bits_per_second_out = 4;
+}
+
+message ServerPerformance {
+  float fps = 1;
+  float min_frame_time_ms = 2;
+  float max_frame_time_ms = 3;
+  uint32 hitch_count = 4;
+}
+
+message GameDebugInfo {
+  float fps = 1;
+  float frame_time_ms = 2;
+  float main_thread_ms = 3;
+  float render_thread_ms = 4;
+  optional float gpu_ms = 5;
+  optional .sc.game.telemetry.v1.VideoMemory vram = 6;
+  optional .sc.game.telemetry.v1.NetworkStats network = 7;
+  optional .sc.game.telemetry.v1.ServerPerformance server = 8;
+  int64 universe_time_unix_ms = 9;
+  optional string shard_id = 10;
+  optional string shard_name = 11;
+}
+
+message GameFrame {
+  .sc.game.telemetry.v1.GameState state = 1;
+  bool menu_open = 2;
+  string game_mode = 3;
+  optional .sc.game.telemetry.v1.GameDebugInfo debug = 5;
 }
 ```

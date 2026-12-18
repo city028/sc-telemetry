@@ -7,7 +7,9 @@ A companion app for Star Citizen. It shows your character's and ship's live stat
 ## What it does
 
 - **Live telemetry**, about 19 updates a second:
-  - **Character:** health, oxygen, hunger, thirst, body temperature, heart rate, aUEC balance
+  - **Location:** system, body and place names, jurisdiction, armistice zone, quantum travel destination, distance and ETA (names only: the game sends no coordinates)
+  - **Tracked contract:** title, giver, current objective, progress
+  - **Character:** health, oxygen, hunger, thirst, body temperature, heart rate, aUEC balance, CrimeStat, operator mode
   - **Environment**
   - **Ship:** health, shields per face, power, the 10 warning lights, doors, master mode
   - **Flight instruments:** speed, altitude, heading, fuel, G-meter, boost, gear, VTOL
@@ -15,10 +17,12 @@ A companion app for Star Citizen. It shows your character's and ship's live stat
   - **Weapons:** each weapon's state, countermeasures
   - **Force feedback**
   - **Event log:** spawn, death, seat changes
-- **Controls:** buttons for the actions the game exposes (112 in the tested build):
+  - **Game:** FPS, GPU time, VRAM, ping, server FPS, shard
+- **Controls:** buttons for the actions the game exposes (191 in PTU 5.0.205):
   - mobiGlas, flashlight, lights, doors, power
   - landing gear, VTOL, decoupled, G-safe, NAV/SCM, operator modes
   - quantum drive, radar ping, ATC, docking, hailing, emotes
+  - scanning, mining, salvage, head tracking and VR
   - a search box over all of them
   - Buttons light up when that function is on. Eject, emergency exit and self-destruct must be held for 1.5 s.
 - **One-click setup:** the app turns the API on in the game's `user.cfg` for LIVE or PTU and keeps a backup.
@@ -28,7 +32,8 @@ A companion app for Star Citizen. It shows your character's and ship's live stat
 
 1. Download `sc-telemetry-setup.exe` from the [latest release](https://github.com/city028/sc-telemetry/releases/latest) and run it. It installs for your user only, with no admin prompt. Windows SmartScreen may warn about an unknown publisher, because the installer is not code-signed.
 2. Start **SC Telemetry**. If it says *telemetry off*, click **Enable for LIVE** (or PTU).
-3. Start, or restart, Star Citizen. The app connects by itself.
+3. Start, or restart, Star Citizen.
+4. Since PTU 5.0.205 the game asks for a passphrase. In Star Citizen open Settings and copy the **Game Telemetry Passphrase**, then paste it into the app (the banner, or Settings). The app then connects by itself.
 
 To turn the API on by hand, add this line to `StarCitizen\LIVE\user.cfg` (or `PTU\user.cfg`) and restart the game:
 

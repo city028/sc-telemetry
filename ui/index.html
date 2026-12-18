@@ -124,7 +124,9 @@
 
 <div class="layout">
   <main>
+    <section id="p-location"><h2>Location</h2><div class="c"></div></section>
     <section id="p-actor"><h2>Character</h2><div class="c"></div></section>
+    <section id="p-contract"><h2>Tracked contract</h2><div class="c"></div></section>
     <section id="p-env"><h2>Environment</h2><div class="c"></div></section>
     <section id="p-ship"><h2>Ship</h2><div class="c"></div></section>
     <section id="p-flight"><h2>Flight</h2><div class="c"></div></section>
@@ -132,6 +134,7 @@
     <section id="p-ifcs"><h2>Flight assist</h2><div class="c"></div></section>
     <section id="p-weapons"><h2>Weapons</h2><div class="c"></div></section>
     <section id="p-ffb"><h2>Force feedback</h2><div class="c"></div></section>
+    <section id="p-game"><h2>Game</h2><div class="c"></div></section>
     <section id="p-events"><h2>Events <small id="evcount"></small></h2><ul class="log" id="events"><li class="empty">No events yet</li></ul></section>
   </main>
   <aside>
@@ -151,7 +154,7 @@
 // ================= state =================
 const STALE_MS = 1500;
 let state = {}, seen = {}, count = 0;
-let api = null, version = '', prefs = {}, game = { root: null, channels: [] }, connected = false, update = null, ALL = [];
+let api = null, version = '', prefs = {}, game = { root: null, channels: [] }, connected = false, connStatus = '', update = null, ALL = [];
 
 // ================= formatting + telemetry renderers =================
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -173,12 +176,43 @@ function renderActor(a) {
     gauge('Health', v.health, '', 1) + gauge('Oxygen', v.oxygen, '', 2) + gauge('Hunger', v.hunger) + gauge('Thirst', v.thirst) +
     kv('Body temp', n(v.body_temperature?.current, 1) + ' °C') + kv('Heart rate', n(v.heart_rate, 0) + ' bpm') +
     kv('Intoxication', v.intoxication_level ?? 0) +
+    kv('Player', esc(s.player_name) || '—') + kv('CrimeStat', s.crime_stat ?? 0) +
     kv('State', en(s.locomotion, 'ACTOR_LOCOMOTION_STATE_')) + kv('Crew role', en(s.crew_role, 'ACTOR_CREW_ROLE_')) +
-    kv('Seat', esc(s.seat_name) || '—') +
+    kv('Seat', esc(s.seat_name) || '—') + kv('Operator mode', en(s.operator_mode, 'ACTOR_OPERATOR_MODE_')) +
     `<div class="kv"><span>Balance</span><span class="big">${Number(s.uec_balance ?? 0).toLocaleString()} <span class="sub">aUEC</span></span></div>`;
   panel('env').innerHTML =
     kv('Outside temp', n(e.external_temperature, 1) + ' °C') + kv('Radiation', n(e.ambient_radiation_rate, 2)) +
     kv('Breathable', yes(e.breathable_atmosphere)) + kv('Gravity', n(v.gravity, 2) + ' g') + kv('Pressure', n(v.pressure, 2));
+  const c = s.tracked_contract?.details;
+  panel('contract').innerHTML = !c ? '<div class="empty">No tracked contract</div>' :
+    `<div class="big" style="font-size:16px">${esc(c.title) || '—'}</div><div class="sub">${esc(c.giver_name)}</div>` +
+    kv('Objective', esc(c.current_objective?.text) || '—') +
+    kv('Progress', `${c.objectives_completed ?? 0} / ${c.objectives_total ?? 0}`) +
+    kv('Ends', c.ends_at_unix_ms ? new Date(Number(c.ends_at_unix_ms)).toLocaleString() : '—');
+}
+// distance in m, shown in the largest unit that fits
+const dist = m => { m = Number(m ?? 0); for (const [d, u] of [[1e9, 'Gm'], [1e6, 'Mm'], [1e3, 'km']]) if (m >= d) return n(m / d, 2) + ' ' + u; return n(m, 0) + ' m'; };
+function renderLocation(loc, qt) {
+  const h = loc?.hierarchy || [], here = h[h.length - 1];
+  panel('location').innerHTML = (here
+    ? `<div class="big" style="font-size:18px">${esc(here.display_name || here.id)}</div><div class="sub">${h.slice(0, -1).map(x => esc(x.display_name || x.id)).join(' › ')}</div>`
+    : '<div class="empty">No location</div>') +
+    kv('Jurisdiction', esc(loc?.jurisdiction?.display_name) || '—') + kv('Armistice zone', yes(loc?.armistice_zone)) +
+    (qt ? `<div class="sub" style="margin-top:10px">Quantum travel</div>` + kv('State', en(qt.state, 'QUANTUM_TRAVEL_STATE_')) +
+      kv('Destination', esc(qt.destination?.display_name) || '—') +
+      kv('Distance left', qt.remaining_distance_m != null ? dist(qt.remaining_distance_m) : '—') +
+      kv('ETA', qt.eta_seconds != null ? n(qt.eta_seconds, 0) + ' s' : '—') +
+      kv('Spool / calibration', `${n((qt.spool_ratio ?? 0) * 100, 0)}% / ${n((qt.calibration_ratio ?? 0) * 100, 0)}%`) : '');
+}
+function renderGame(g) {
+  const d = g.debug || {};
+  panel('game').innerHTML = kv('State', en(g.state, 'GAME_STATE_')) + kv('Mode', esc(g.game_mode) || '—') + kv('Menu open', yes(g.menu_open)) +
+    kv('FPS', `${n(d.fps, 0)} · ${n(d.frame_time_ms, 1)} ms`) + kv('Main / render / GPU', `${n(d.main_thread_ms, 1)} / ${n(d.render_thread_ms, 1)} / ${d.gpu_ms != null ? n(d.gpu_ms, 1) : '—'} ms`) +
+    (d.vram ? kv('VRAM', `${d.vram.used_mb ?? 0} / ${d.vram.budget_mb ?? 0} MB`) : '') +
+    (d.network ? kv('Ping', `${n(d.network.ping_ms, 0)} ms · loss ${n(d.network.packet_loss_percent, 1)}%`) +
+      kv('In / out', `${n((d.network.bits_per_second_in ?? 0) / 1000, 0)} / ${n((d.network.bits_per_second_out ?? 0) / 1000, 0)} kbit/s`) : '') +
+    (d.server ? kv('Server FPS', n(d.server.fps, 1)) : '') +
+    kv('Shard', esc(d.shard_name || d.shard_id) || '—');
 }
 function renderVehicle(st) {
   const f = st.flight || {}, ins = f.instruments || {}, fs = f.state || {}, set = f.settings || {}, sh = st.shields, mm = st.master_mode, b = ins.boost || {};
@@ -217,15 +251,16 @@ function renderFfb(f) {
   const ax = (o, name) => ['x', 'y', 'z'].map(k => kv(`${name} ${k} res / damp`, `${n(o?.[k]?.resistance, 2)} / ${n(o?.[k]?.damping, 2)}`)).join('');
   panel('ffb').innerHTML = ax(f.angular, 'Angular') + ax(f.linear, 'Linear') + kv('Gunfire', n(f.gunfire, 2)) + kv('Stick shaker', n(f.stick_shaker, 2));
 }
-const SECTIONS = { actor: ['actor', 'env'], vehicle: ['ship', 'flight', 'systems', 'ifcs'], weapons: ['weapons'], force_feedback: ['ffb'] };
+const SECTIONS = { actor: ['location', 'actor', 'contract', 'env'], vehicle: ['ship', 'flight', 'systems', 'ifcs'], weapons: ['weapons'], force_feedback: ['ffb'], game: ['game'] };
 function renderTelemetry() {
   const now = Date.now();
   for (const [k, ids] of Object.entries(SECTIONS)) {
     const stale = !seen[k] || now - seen[k] > STALE_MS;
     ids.forEach(id => { document.getElementById('p-' + id).classList.toggle('stale', stale); if (!state[k]) panel(id).innerHTML = '<div class="empty">No data</div>'; });
   }
-  if (state.actor) renderActor(state.actor);
+  if (state.actor) { renderActor(state.actor); renderLocation(state.actor.state?.location, state.vehicle?.state?.quantum_travel); }
   if (state.vehicle) renderVehicle(state.vehicle.state || {});
+  if (state.game) renderGame(state.game);
   if (state.weapons) renderWeapons(state.weapons);
   if (state.force_feedback) renderFfb(state.force_feedback);
 }
@@ -244,13 +279,17 @@ const EMOTES = ['agree', 'angry', 'atease', 'attention', 'blah', 'bored', 'bow',
 const DANGER = new Set(['v_eject', 'v_emergency_exit', 'v_self_destruct']);
 // [action, label, state key (lights the button), behaviour]
 const GROUPS = [
-  { name: 'Player', foot: true, items: [['mobiglas', 'mobiGlas'], ['toggle_flashlight', 'Flashlight'], ['v_starmap', 'Starmap'], ['visor_wipe', 'Visor wipe']] },
+  { name: 'Player', foot: true, items: [['mobiglas', 'mobiGlas'], ['toggle_flashlight', 'Flashlight'], ['v_starmap', 'Starmap'], ['visor_wipe', 'Visor wipe'], ['toggleEquipHelmet', 'Helmet'], ['pc_pit_inventory', 'Inventory']] },
   { name: 'Ship', ship: true, items: [['v_flightready', 'Flight ready'], ['v_lights', 'Lights', 'lights'], ['v_open_all_doors', 'Open doors'], ['v_close_all_doors', 'Close doors'], ['v_lock_all_doors', 'Lock doors'], ['v_unlock_all_doors', 'Unlock doors'], ['v_lock_all_ports', 'Lock ports'], ['v_unlock_all_ports', 'Unlock ports']] },
   { name: 'Power', ship: true, items: [['v_power_toggle', 'Ship power', 'pp'], ['v_power_toggle_thrusters', 'Thrusters', 'eng'], ['v_power_toggle_shields', 'Shields', 'shd'], ['v_power_toggle_weapons', 'Weapons', 'wpn']] },
   { name: 'Flight', ship: true, items: [['v_toggle_landing_system', 'Landing gear', 'gear'], ['v_vtol_toggle', 'VTOL', 'vtol'], ['v_ifcs_vector_decoupling_toggle', 'Decoupled', 'decoupled'], ['v_ifcs_toggle_gforce_safety', 'G-safe', 'gsafe'], ['v_ifcs_proximity_assist_toggle', 'Prox assist', 'prox'], ['v_ifcs_toggle_esp', 'ESP', 'esp'], ['v_flight_advanced_hud_toggle', 'Adv. HUD', 'advhud'], ['v_transform_cycle', 'Transform'], ['v_ifcs_reset_gmeter_max', 'Reset G max']] },
   { name: 'Modes', ship: true, items: [['v_master_mode_set_nav', 'NAV', 'nav'], ['v_master_mode_set_scm', 'SCM', 'scm'], ['v_set_flight_mode', 'Flight'], ['v_set_guns_mode', 'Guns'], ['v_set_quantum_mode', 'Quantum'], ['v_set_scan_mode', 'Scan'], ['v_set_mining_mode', 'Mining'], ['v_set_salvage_mode', 'Salvage'], ['v_set_refuel_mode', 'Refuel'], ['v_operator_mode_cycle_back', '◀ Op mode'], ['v_operator_mode_cycle_forward', 'Op mode ▶']] },
   { name: 'Navigation & comms', ship: true, items: [['v_toggle_qdrive_engagement', 'Quantum drive'], ['v_invoke_ping', 'Radar ping', null, 'hold'], ['v_atc_request', 'ATC request'], ['v_toggle_docking_request', 'Docking'], ['v_target_hail', 'Hail target']], hint: 'Radar ping: hold the button to hold the ping.' },
   { name: 'Seat', ship: true, items: [['v_light_amplification_toggle', 'Light amp', 'lightamp'], ['v_enter_remote_turret_1', 'Turret 1'], ['v_enter_remote_turret_2', 'Turret 2'], ['v_enter_remote_turret_3', 'Turret 3']] },
+  { name: 'Scanning', ship: true, items: [['v_scanning_trigger_scan', 'Scan', null, 'hold'], ['v_inc_scan_focus_level', 'Focus +'], ['v_dec_scan_focus_level', 'Focus −']] },
+  { name: 'Mining', ship: true, closed: true, items: [['v_toggle_mining_laser_type', 'Laser type'], ['v_mining_use_consumable1', 'Module 1'], ['v_mining_use_consumable2', 'Module 2'], ['v_mining_use_consumable3', 'Module 3'], ['v_mining_use_permanent_modifier', 'Perm. module'], ['v_jettison_volatile_cargo', 'Jettison volatile']] },
+  { name: 'Salvage', ship: true, small: true, closed: true, items: [['v_salvage_toggle_gimbal_mode', 'Gimbal mode'], ['v_salvage_reset_gimbal', 'Reset gimbal'], ['v_salvage_increase_beam_spacing', 'Spacing +'], ['v_salvage_decrease_beam_spacing', 'Spacing −'], ['v_salvage_toggle_beam_spacing_axis', 'Spacing axis'], ['v_salvage_focus_all_heads', 'Focus all'], ['v_salvage_focus_left', 'Focus left'], ['v_salvage_focus_right', 'Focus right'], ['v_salvage_focus_fracture', 'Fracture'], ['v_salvage_focus_disintegrate', 'Disintegrate'], ['v_salvage_cycle_modifiers_focused', 'Mod focused'], ['v_salvage_cycle_modifiers_left', 'Mod left'], ['v_salvage_cycle_modifiers_right', 'Mod right'], ['v_salvage_cycle_modifiers_structural', 'Mod struct.'], ['tractor_beam_vehicle_increase_distance', 'Tractor +'], ['tractor_beam_vehicle_decrease_distance', 'Tractor −']] },
+  { name: 'Head tracking & VR', closed: true, items: [['headtrack_enabled', 'Head track'], ['headtrack_recenter_device', 'Recenter HT'], ['hmd_toggle', 'VR on/off'], ['hmd_recenter', 'Recenter VR'], ['hmd_theater_mode_toggle', 'Theater'], ['foip_cyclechannel', 'FOIP channel'], ['foip_viewownplayer', 'View self', null, 'hold']] },
   { name: 'Emotes', small: true, closed: true, items: EMOTES.map(e => ['emote_' + e, e]) },
   { name: 'Danger zone', ship: true, danger: true, items: [['v_eject', 'Eject', null, 'confirm'], ['v_emergency_exit', 'Emerg. exit', null, 'confirm'], ['v_self_destruct', 'Self-destruct', null, 'confirm']], hint: 'Hold for 1.5 s to send (can be turned off in Settings).' },
 ];
@@ -314,6 +353,7 @@ function explain(status) {
     FILTERED: 'blocked by the game',
     UNKNOWN_ACTION: 'not known to this game version',
     FAILED: 'the game could not do it',
+    UNAUTHENTICATED: 'wrong or missing passphrase (see Settings)',
     UNREACHABLE: 'game not reachable',
   }[status] || 'unexpected answer';
 }
@@ -347,6 +387,7 @@ function endPress() { if (!press) return; clearTimeout(press.timer); const f = p
 // ================= header, banner, dialogs =================
 function connState() {
   if (connected) return 'ok';
+  if (connStatus === 'unauthenticated') return 'auth';
   if (!game.root) return 'nogame';
   if (game.channels.length && !game.channels.some(c => c.enabled)) return 'disabled';
   return 'waiting';
@@ -354,11 +395,15 @@ function connState() {
 function renderChrome() {
   document.getElementById('ver').textContent = version ? 'v' + version : '';
   const cs = connState(), conn = document.getElementById('conn'), banner = document.getElementById('banner');
-  const c = { ok: ['game connected', 'on'], waiting: ['waiting for game', 'wait'], disabled: ['telemetry off', 'offline'], nogame: ['game not found', 'offline'] }[cs];
+  const c = { ok: ['game connected', 'on'], auth: ['passphrase needed', 'offline'], waiting: ['waiting for game', 'wait'], disabled: ['telemetry off', 'offline'], nogame: ['game not found', 'offline'] }[cs];
   conn.textContent = c[0]; conn.className = 'pill ' + c[1];
   banner.className = 'banner';
   const on = game.channels.filter(ch => ch.enabled).map(ch => ch.channel);
-  if (cs === 'waiting') {
+  if (cs === 'auth') {
+    banner.className = 'banner warn show';
+    banner.innerHTML = `<div class="msg">The game refused the telemetry passphrase${prefs.passphrase ? '' : ' (none set)'}. In Star Citizen open Settings and copy the <b>Game Telemetry Passphrase</b>, then paste it here. It changes when you regenerate it in game.</div>` +
+      `<input class="search" id="ppInput" style="width:240px;margin:0" placeholder="passphrase" value="${esc(prefs.passphrase)}"><button class="btn primary" data-savepp>Save</button>`;
+  } else if (cs === 'waiting') {
     banner.className = 'banner info show';
     banner.innerHTML = `<div class="msg">Waiting for Star Citizen. Telemetry is enabled for ${esc(on.join(', '))}. If the game was already running when it was enabled, restart the game.</div>`;
   } else if (cs === 'disabled') {
@@ -377,6 +422,7 @@ function renderSettings() {
   document.getElementById('settingsBox').innerHTML = `<h3>Settings</h3>
     <div class="row"><span>Game folder<br><span class="sub">${esc(game.root || 'not found')}</span></span><button class="btn" data-pick>Change</button></div>
     ${game.channels.map(ch => `<div class="row"><span>Telemetry for ${esc(ch.channel)}</span>${ch.enabled ? '<span class="pill on">enabled</span>' : `<button class="btn" data-enable="${esc(ch.channel)}">Enable</button>`}</div>`).join('')}
+    <div class="row"><span>Telemetry passphrase<br><span class="sub">In game: Settings, Game Telemetry Passphrase</span></span><input class="search" style="width:220px;margin:0" data-pref="passphrase" placeholder="not set" value="${esc(prefs.passphrase)}"></div>
     <div class="row"><span>Confirm dangerous actions (hold 1.5 s)</span><input type="checkbox" data-pref="confirm_danger" ${prefs.confirm_danger ? 'checked' : ''}></div>
     <div class="row"><span>Keep window on top</span><input type="checkbox" data-pref="on_top" ${prefs.on_top ? 'checked' : ''}></div>
     <div class="row"><span>Check for updates at start</span><input type="checkbox" data-pref="check_updates" ${prefs.check_updates ? 'checked' : ''}></div>
@@ -422,9 +468,15 @@ document.addEventListener('click', async e => {
     if (!r.ok) { toast(r.error, 'bad'); renderUpdate(); }
   }
   if (t.closest('[data-release]') && api) api.open_release_page();
+  if (t.closest('[data-savepp]') && api) savePassphrase(document.getElementById('ppInput').value);
 });
+function savePassphrase(value) {
+  prefs.passphrase = value.trim(); api.set_setting('passphrase', prefs.passphrase);
+  toast('Passphrase saved: reconnecting…');
+}
 document.addEventListener('change', e => {
   const k = e.target.dataset.pref; if (!k || !api) return;
+  if (k === 'passphrase') return savePassphrase(e.target.value);
   prefs[k] = e.target.checked; api.set_setting(k, e.target.checked);
 });
 document.getElementById('search').addEventListener('input', buildControls);
@@ -439,7 +491,7 @@ window.onFrame = f => {
   if (f.actor && f.actor.state?.locomotion !== 'ACTOR_LOCOMOTION_STATE_SEATED' && seen.vehicle && now - seen.vehicle > STALE_MS) { delete state.vehicle; delete state.weapons; delete state.force_feedback; }
 };
 window.onStatus = async s => {
-  connected = s.connected;
+  connected = s.connected; connStatus = s.status;
   if (!connected) { state = {}; seen = {}; }
   if (api) {
     game = await api.game_info();

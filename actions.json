@@ -17,6 +17,10 @@
    "category": "player"
   },
   {
+   "action_name": "toggleEquipHelmet",
+   "category": "player"
+  },
+  {
    "action_name": "toggle_flashlight",
    "category": "player"
   },
@@ -27,6 +31,10 @@
   {
    "action_name": "visor_wipe",
    "category": "player"
+  },
+  {
+   "action_name": "pc_pit_inventory",
+   "category": "player_choice"
   },
   {
    "action_name": "emote_agree",
@@ -165,6 +173,71 @@
    "category": "player_emotes"
   },
   {
+   "action_name": "foip_cyclechannel",
+   "category": "player_input_optical_tracking"
+  },
+  {
+   "action_name": "foip_viewownplayer",
+   "category": "player_input_optical_tracking",
+   "holdable": true
+  },
+  {
+   "action_name": "headtrack_enabled",
+   "category": "player_input_optical_tracking"
+  },
+  {
+   "action_name": "headtrack_recenter_device",
+   "category": "player_input_optical_tracking"
+  },
+  {
+   "action_name": "hmd_recenter",
+   "category": "player_input_optical_tracking"
+  },
+  {
+   "action_name": "hmd_theater_mode_toggle",
+   "category": "player_input_optical_tracking"
+  },
+  {
+   "action_name": "hmd_toggle",
+   "category": "player_input_optical_tracking"
+  },
+  {
+   "action_name": "v_close_all_doors",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_lock_all_doors",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_lock_all_ports",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_open_all_doors",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_toggle_all_doorlocks",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_toggle_all_doors",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_toggle_all_portlocks",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_unlock_all_doors",
+   "category": "seat_general"
+  },
+  {
+   "action_name": "v_unlock_all_ports",
+   "category": "seat_general"
+  },
+  {
    "action_name": "v_eject",
    "category": "seat_general"
   },
@@ -237,23 +310,7 @@
    "category": "spaceship_docking"
   },
   {
-   "action_name": "v_close_all_doors",
-   "category": "spaceship_general"
-  },
-  {
    "action_name": "v_flightready",
-   "category": "spaceship_general"
-  },
-  {
-   "action_name": "v_lock_all_doors",
-   "category": "spaceship_general"
-  },
-  {
-   "action_name": "v_lock_all_ports",
-   "category": "spaceship_general"
-  },
-  {
-   "action_name": "v_open_all_doors",
    "category": "spaceship_general"
   },
   {
@@ -261,27 +318,35 @@
    "category": "spaceship_general"
   },
   {
-   "action_name": "v_toggle_all_doorlocks",
-   "category": "spaceship_general"
+   "action_name": "v_toggle_mining_laser_type",
+   "category": "spaceship_mining"
   },
   {
-   "action_name": "v_toggle_all_doors",
-   "category": "spaceship_general"
+   "action_name": "v_mining_use_consumable1",
+   "category": "spaceship_mining"
   },
   {
-   "action_name": "v_toggle_all_portlocks",
-   "category": "spaceship_general"
+   "action_name": "v_mining_use_consumable2",
+   "category": "spaceship_mining"
   },
   {
-   "action_name": "v_unlock_all_doors",
-   "category": "spaceship_general"
+   "action_name": "v_mining_use_consumable3",
+   "category": "spaceship_mining"
   },
   {
-   "action_name": "v_unlock_all_ports",
-   "category": "spaceship_general"
+   "action_name": "v_mining_use_permanent_modifier",
+   "category": "spaceship_mining"
+  },
+  {
+   "action_name": "v_jettison_volatile_cargo",
+   "category": "spaceship_mining"
   },
   {
    "action_name": "v_atc_request",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_atc_loading_area_request",
    "category": "spaceship_movement"
   },
   {
@@ -321,6 +386,42 @@
    "category": "spaceship_movement"
   },
   {
+   "action_name": "v_ifcs_command_off",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_command_on",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_command_toggle",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_core_off",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_core_on",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_core_toggle",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_gravity_compensation_off",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_gravity_compensation_on",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_gravity_compensation_toggle",
+   "category": "spaceship_movement"
+  },
+  {
    "action_name": "v_ifcs_proximity_assist_off",
    "category": "spaceship_movement"
   },
@@ -337,6 +438,40 @@
    "category": "spaceship_movement"
   },
   {
+   "action_name": "v_ifcs_speed_limiter_off",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_speed_limiter_on",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_speed_limiter_toggle",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_speed_limiter_down",
+   "category": "spaceship_movement",
+   "holdable": true
+  },
+  {
+   "action_name": "v_ifcs_speed_limiter_up",
+   "category": "spaceship_movement",
+   "holdable": true
+  },
+  {
+   "action_name": "v_ifcs_stability_off",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_stability_on",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_stability_toggle",
+   "category": "spaceship_movement"
+  },
+  {
    "action_name": "v_ifcs_toggle_esp",
    "category": "spaceship_movement"
   },
@@ -350,6 +485,30 @@
   },
   {
    "action_name": "v_ifcs_vector_decoupling_toggle",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_wind_compensation_off",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_wind_compensation_on",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_wind_compensation_toggle",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_throttle_swap_mode",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_throttle_set_sticky",
+   "category": "spaceship_movement"
+  },
+  {
+   "action_name": "v_ifcs_throttle_set_normal",
    "category": "spaceship_movement"
   },
   {
@@ -446,8 +605,169 @@
    "holdable": true
   },
   {
+   "action_name": "v_salvage_toggle_gimbal_mode",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_reset_gimbal",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_increase_beam_spacing",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_decrease_beam_spacing",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_toggle_beam_spacing_axis",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_focus_all_heads",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_focus_left",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_focus_right",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_focus_fracture",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_focus_disintegrate",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_cycle_modifiers_focused",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_cycle_modifiers_left",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_cycle_modifiers_right",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_salvage_cycle_modifiers_structural",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "tractor_beam_vehicle_increase_distance",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "tractor_beam_vehicle_decrease_distance",
+   "category": "spaceship_salvage"
+  },
+  {
+   "action_name": "v_scanning_trigger_scan",
+   "category": "spaceship_scanning",
+   "holdable": true
+  },
+  {
+   "action_name": "v_inc_scan_focus_level",
+   "category": "spaceship_scanning"
+  },
+  {
+   "action_name": "v_dec_scan_focus_level",
+   "category": "spaceship_scanning"
+  },
+  {
    "action_name": "v_target_hail",
    "category": "spaceship_target_hailing"
+  },
+  {
+   "action_name": "v_weapon_gimbals_state_set_locked",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_gimbals_state_set_unlocked",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_gimbals_state_toggle",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_combination_type_set_combined_weapon_group",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_combination_type_set_single",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_combination_type_toggle",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_fade_off",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_fade_on",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_fade_toggle",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_prec_line_off",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_prec_line_on",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_prec_line_toggle",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_set_lag",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_set_lead",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_pip_toggle_lead_lag",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_staggered_fire_off",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_staggered_fire_on",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_staggered_fire_toggle",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_ui_scale_off",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_ui_scale_on",
+   "category": "spaceship_weapons"
+  },
+  {
+   "action_name": "v_weapon_ui_scale_toggle",
+   "category": "spaceship_weapons"
   }
  ]
 }

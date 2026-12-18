@@ -85,6 +85,8 @@ class Api:
         settings.save(self._prefs)
         if key == "on_top" and self._window:
             self._window.on_top = bool(value)
+        if key == "passphrase":
+            self._client.set_passphrase(value)
         return True
 
     # ---- updates ----

@@ -15,7 +15,8 @@ const [method, outType] = mode === 'list'
   : mode === 'trigger'
   ? ['TriggerGameAction', '.sc.game.telemetry.v1.TriggerGameActionResponse']
   : ['TelemetryStream', '.sc.game.telemetry.v1.TelemetryStreamResponse'];
-const req = client.request({ ':method': 'POST', ':path': svc + method, 'content-type': 'application/grpc', te: 'trailers' });
+// the game needs its passphrase (in game: Settings, Game Telemetry Passphrase) in SC_TELEMETRY_PASSPHRASE
+const req = client.request({ ':method': 'POST', ':path': svc + method, 'content-type': 'application/grpc', te: 'trailers', authorization: 'Bearer ' + (process.env.SC_TELEMETRY_PASSPHRASE || '') });
 let pending = Buffer.alloc(0), count = 0;
 const t0 = Date.now();
 req.on('response', h => { if (h['grpc-status']) console.log('status', h['grpc-status'], h['grpc-message'] || ''); });

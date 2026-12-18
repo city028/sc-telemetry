@@ -51,12 +51,13 @@ def main():
         except Exception:
             log.debug("evaluate_js failed", exc_info=True)
 
-    def on_status(connected):
-        log.info("game %s", "connected" if connected else "disconnected")
+    def on_status(status):
+        log.info("game %s", status)
         batcher.take()                                     # drop frames from the old session
-        js(f"window.onStatus({json.dumps({'connected': connected})})")
+        js(f"window.onStatus({json.dumps({'connected': status == 'connected', 'status': status})})")
 
-    client = telemetry.GameClient(telemetry.Schema(HERE / "proto"), batcher.add, on_status)
+    client = telemetry.GameClient(telemetry.Schema(HERE / "proto"), batcher.add, on_status,
+                                  passphrase=prefs.get("passphrase"))
 
     def push_loop():
         while window is not None:

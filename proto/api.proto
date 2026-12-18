@@ -24,12 +24,14 @@ message TelemetryStreamRequest {
 }
 
 message TelemetryStreamResponse {
+  .sc.game.telemetry.v1.FrameHeader header = 1;
   .sc.game.telemetry.v1.VehicleFrame vehicle = 3;
   .sc.game.telemetry.v1.WeaponsFrame weapons = 4;
   .sc.game.telemetry.v1.EventsFrame events = 5;
   .sc.game.telemetry.v1.ActorFrame actor = 6;
   .sc.game.telemetry.v1.ForceFeedbackFrame force_feedback = 7;
   .sc.game.telemetry.v1.TurretFrame turret = 8;
+  .sc.game.telemetry.v1.GameFrame game = 9;
 }
 
 message TriggerGameActionRequest {

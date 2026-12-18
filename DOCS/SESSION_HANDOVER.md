@@ -1,6 +1,14 @@
 # Session handover
 
-Last session: 2026-11-22.
+Last session: 2026-12-18.
+
+## 2026-12-18: PTU 5.0.205 passphrase and new fields (branch `claude/project-thread-43xtu4`)
+
+- The game now needs `authorization: Bearer <passphrase>` on every call. The app sends it from a new `passphrase` setting (Settings, or the banner shown on `UNAUTHENTICATED`). It is stored only in `%LocalAppData%\SC Telemetry\settings.json`, never in git.
+- `proto/` re-extracted from PTU 5.0.205 (build 13461600): stream field 1 is `header`, field 9 is `game`; new location, quantum travel, tracked contract, operator mode, CrimeStat and player name. `actions.json` has the 191 actions.
+- UI: new Location, Tracked contract and Game panels; Scanning, Mining, Salvage and Head tracking groups; Helmet and Inventory in Player.
+- No blueprint data exists in the local API (schema or actions).
+- Verified: 20 pytest tests; the Python client against the running PTU game (wrong passphrase gives `unauthenticated`, right one streams header, actor with location, and game frames; 191 actions; flashlight toggled); the page in a browser with a live frame. Not verified: the packaged app window, quantum travel and contract data live.
 
 ## State
 

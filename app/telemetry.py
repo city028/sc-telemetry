@@ -1,6 +1,8 @@
 """Talks to Star Citizen's local telemetry API: gRPC on 127.0.0.1:2942.
 
 The game only runs it with `server.game.telemetry.enabled = 1` in user.cfg.
+Since PTU 5.0.205 every call needs `authorization: Bearer <passphrase>`; the
+passphrase is in the game's settings (Game Telemetry Passphrase).
 Message types come from the descriptors extracted from StarCitizen.exe
 (proto/*.desc), so no generated code is needed. Nothing here touches a window.
 """
@@ -74,13 +76,14 @@ class FrameBatcher:
 class GameClient:
     """Keeps a TelemetryStream open, reconnecting every RETRY_S seconds, and
     makes the one-off action calls. on_frame(dict) gets each stream message;
-    on_status(bool) gets connected / disconnected changes. Both are called
-    from the stream thread."""
+    on_status(str) gets "connected" / "disconnected" / "unauthenticated"
+    changes. Both are called from the stream thread."""
 
-    def __init__(self, schema, on_frame, on_status, target=TARGET, retry=RETRY_S):
+    def __init__(self, schema, on_frame, on_status, target=TARGET, retry=RETRY_S, passphrase=""):
         self.schema, self.on_frame, self.on_status = schema, on_frame, on_status
         self.target, self.retry = target, retry
-        self.connected = False
+        self.passphrase = passphrase or ""
+        self.status = "disconnected"
         self._stop = threading.Event()
         self._call = None
         self._thread = None
@@ -100,35 +103,51 @@ class GameClient:
         if self._thread:
             self._thread.join(timeout=5)
 
-    def _set_connected(self, value):
-        if value != self.connected:
-            self.connected = value
+    @property
+    def connected(self):
+        return self.status == "connected"
+
+    def _set_status(self, value):
+        if value != self.status:
+            self.status = value
             self.on_status(value)
+
+    def _metadata(self):
+        return (("authorization", "Bearer " + self.passphrase),)
+
+    def set_passphrase(self, passphrase):
+        """Use a new passphrase: the stream reconnects with it."""
+        self.passphrase = passphrase or ""
+        if self._call:
+            self._call.cancel()
 
     def _run(self):
         while not self._stop.is_set():
             channel = grpc.insecure_channel(self.target)
+            ended = "disconnected"
             try:
                 grpc.channel_ready_future(channel).result(timeout=self.retry)
                 stream = channel.unary_stream(
                     SERVICE + "TelemetryStream",
                     request_serializer=self.schema.StreamRequest.SerializeToString,
                     response_deserializer=self.schema.StreamResponse.FromString)
-                self._call = stream(self.schema.StreamRequest())
-                self._set_connected(True)
-                for msg in self._call:
+                self._call = stream(self.schema.StreamRequest(), metadata=self._metadata())
+                for msg in self._call:                  # connected once the game answers
+                    self._set_status("connected")
                     self.on_frame(to_dict(msg))
             except grpc.FutureTimeoutError:
                 pass                                    # game or API not up yet
             except grpc.RpcError as exc:
-                if not self._stop.is_set():
+                if exc.code() == grpc.StatusCode.UNAUTHENTICATED:
+                    ended = "unauthenticated"
+                elif not self._stop.is_set():
                     log.info("stream ended: %s", exc.code().name)
             except Exception:
                 log.exception("stream failed")
             finally:
                 self._call = None
                 channel.close()
-                self._set_connected(False)
+                self._set_status(ended)
             self._stop.wait(self.retry)
 
     # ---- one-off calls ----
@@ -139,7 +158,7 @@ class GameClient:
             SERVICE + method,
             request_serializer=type(request).SerializeToString,
             response_deserializer=response_cls.FromString)
-        return call(request, timeout=timeout)
+        return call(request, timeout=timeout, metadata=self._metadata())
 
     def list_actions(self, timeout=CALL_TIMEOUT_S):
         """[{action_name, category, holdable?}, ...]; [] if unreachable."""
@@ -152,13 +171,15 @@ class GameClient:
         return to_dict(resp).get("actions", [])
 
     def trigger(self, action, hold_ms=None, timeout=CALL_TIMEOUT_S):
-        """{"status": "OK" | "UNKNOWN_ACTION" | ... | "UNREACHABLE", "message": str}"""
+        """{"status": "OK" | "UNKNOWN_ACTION" | ... | "UNAUTHENTICATED" | "UNREACHABLE", "message": str}"""
         req = self.schema.TriggerRequest(action_name=action)
         if hold_ms:
             req.hold_ms = int(hold_ms)
         try:
             resp = self._unary("TriggerGameAction", req, self.schema.TriggerResponse, timeout)
         except grpc.RpcError as exc:
+            if exc.code() == grpc.StatusCode.UNAUTHENTICATED:
+                return {"status": "UNAUTHENTICATED", "message": exc.details() or ""}
             return {"status": "UNREACHABLE", "message": exc.code().name}
         data = to_dict(resp)
         status = data.get("status", STATUS_PREFIX + "UNSPECIFIED")

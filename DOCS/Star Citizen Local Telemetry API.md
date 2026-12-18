@@ -26,7 +26,7 @@ All three methods were tested against a running game. The stream and the action 
 
 Tested on PTU 5.0.205.26720 (build 13461600). The descriptors were extracted again from `StarCitizen.exe` (`types.proto` is now 10,971 bytes, `api.proto` 1,742 bytes) and every live response decoded cleanly against them.
 
-- **Passphrase.** Every call without the gRPC metadata `authorization: Bearer <passphrase>` fails with `UNAUTHENTICATED` (status 16) and the message "Missing or wrong telemetry passphrase. Send 'authorization: Bearer <passphrase>'." The passphrase is shown in game under Settings, Game Telemetry Passphrase (three words joined by dashes), with a button to regenerate it. `Game.log` logs `<GameTelemetry> New telemetry passphrase made` when the server starts. The log still says `Secured: False`: there is no TLS.
+- **Passphrase.** Every call without the gRPC metadata `authorization: Bearer <passphrase>` fails with `UNAUTHENTICATED` (status 16) and the message "Missing or wrong telemetry passphrase. Send 'authorization: Bearer <passphrase>'." The passphrase is shown in game under Settings, Game Telemetry Passphrase (three words joined by dashes), with a button to regenerate it. `Game.log` logs `<GameTelemetry> New telemetry passphrase made` when one is created. It stays the same across game restarts (checked 18 Dec 2026; the line was not logged again) until regenerated. The log still says `Secured: False`: there is no TLS.
 - **Stream field 1, `header`** (`FrameHeader`): `sequence` (uint64, counts every frame the game produced; jumps between messages show frames this client did not get) and `game_time_unix_ms` (int64, wall-clock time of the frame).
 - **Stream field 9, `game`** (`GameFrame`): game `state` (`FRONT_END`, `LOADING`, `IN_GAME`), `menu_open`, `game_mode` (seen: `SC_Default`) and `debug`: client FPS and frame, main-thread, render-thread and GPU times; VRAM used and budget; ping, packet loss and bandwidth; server FPS and frame times; `universe_time_unix_ms`; `shard_id` (seen: `ptu_use1b_13459838_010`) and `shard_name`.
 - **Location, `actor.state.location`** (`ActorLocation`): `hierarchy`, a list of `{id, display_name}` from the system down to the current place; `jurisdiction` `{id, display_name}`; `armistice_zone` (bool). Seen: `Nyx System › Nyx › People's Service Station Lambda`, jurisdiction `Ungoverned` (`UnclaimedSpace`), later `People's Alliance` with `armistice_zone` true. There are **no coordinates**: location is names only.
@@ -239,7 +239,6 @@ This is an unofficial, undocumented feature, found in a test build; expect it to
 - [ ] Measure the rate limit for `TriggerGameAction`
 - [ ] Check whether the stream rate changes in a ship (about 19 per second on foot)
 - [ ] Check whether the API appears on LIVE builds
-- [ ] Check whether the passphrase stays the same across game restarts (the log says a new one is made at each start)
 - [ ] See quantum travel and tracked-contract data live
 
 ## Appendix: recovered .proto files

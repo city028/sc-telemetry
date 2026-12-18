@@ -2,7 +2,6 @@
 
 ## Next
 
-- [ ] Find out whether the game's telemetry passphrase survives a game restart (Game.log says a new one is made at each start); if not, consider reading it automatically
 - [ ] See quantum travel and tracked-contract data live, and check the Location panel while travelling
 - [ ] Try the new Scanning, Mining, Salvage and Head tracking buttons in game
 - [ ] Release v0.1.1 and test the in-app update on the installed 0.1.0 (download, checksum, silent install, restart)

@@ -9,7 +9,7 @@ Last session: 2026-12-18.
 - UI: new Location, Tracked contract and Game panels; Scanning, Mining, Salvage and Head tracking groups; Helmet and Inventory in Player.
 - No blueprint data and no x,y,z coordinates exist in the local API (schema or actions); location is names only. The passphrase survives game restarts.
 - Jerry ran the branch from source (`python -m app` in `D:\projects\sc-telemetry`) against PTU and it works. The installed v0.1.0 cannot connect to PTU 5.0.205.
-- Open: [PR 1](https://github.com/city028/sc-telemetry/pull/1) to merge, then release (version bump, installer) when asked.
+- [PR 1](https://github.com/city028/sc-telemetry/pull/1) merged into `main` (7f22c37). Release on hold at Jerry's request: another game update is expected; check the schema again first.
 - Verified: 20 pytest tests; the Python client against the running PTU game (wrong passphrase gives `unauthenticated`, right one streams header, actor with location, and game frames; 191 actions; flashlight toggled); the page in a browser with a live frame. Not verified: the packaged app window, quantum travel and contract data live.
 
 ## State

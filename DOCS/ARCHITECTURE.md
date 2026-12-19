@@ -21,7 +21,7 @@ StarCitizen.exe ──gRPC 127.0.0.1:2942──► app/telemetry.py  GameClient 
 | `app/main.py` | Entry point: logging, single-instance mutex `Local\sc-telemetry`, window, push loop |
 | `app/api.py` | Methods the page calls; no logic of its own |
 | `app/telemetry.py` | `Schema` (from `proto/*.desc`), `GameClient` (stream, `list_actions`, `trigger`; sends the Bearer passphrase on every call; status `connected` / `disconnected` / `unauthenticated`), `FrameBatcher` |
-| `app/gamecfg.py` | Install detection, channel list, `user.cfg` read/enable with timestamped backup |
+| `app/gamecfg.py` | Install detection, channel list, `user.cfg` read/enable with timestamped backup, telemetry passphrase of the channel that ran last |
 | `app/settings.py` | Settings with defaults, atomic save |
 | `app/updater.py` | Copied from SC Locator; `VERSION` is the release version |
 | `ui/index.html` | Panels, controls, dialogs; receives `onFrame`, `onStatus`, `onUpdate`, `onUpdateProgress` |

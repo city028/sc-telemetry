@@ -33,7 +33,7 @@ A companion app for Star Citizen. It shows your character's and ship's live stat
 1. Download `sc-telemetry-setup.exe` from the [latest release](https://github.com/city028/sc-telemetry/releases/latest) and run it. It installs for your user only, with no admin prompt. Windows SmartScreen may warn about an unknown publisher, because the installer is not code-signed.
 2. Start **SC Telemetry**. If it says *telemetry off*, click **Enable for LIVE** (or PTU).
 3. Start, or restart, Star Citizen.
-4. Since PTU 5.0.205 the game asks for a passphrase. In Star Citizen open Settings and copy the **Game Telemetry Passphrase**, then paste it into the app (the banner, or Settings). The app then connects by itself.
+4. The app connects by itself. Since 5.0.205 the game asks for a passphrase, which the app reads from the game's own settings file. If that fails, the app asks for it: in Star Citizen open Settings and copy the **Game Telemetry Passphrase**.
 
 To turn the API on by hand, add this line to `StarCitizen\LIVE\user.cfg` (or `PTU\user.cfg`) and restart the game:
 

@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 
 from app import gamecfg
@@ -62,3 +63,19 @@ def test_status(tmp_path):
     root = make_game(tmp_path, "LIVE", "PTU")
     gamecfg.enable_telemetry(root / "PTU")
     assert gamecfg.status(root) == [{"channel": "LIVE", "enabled": False}, {"channel": "PTU", "enabled": True}]
+
+
+def test_passphrase_comes_from_the_channel_that_ran_last(tmp_path):
+    root = make_game(tmp_path, "LIVE", "PTU")
+    assert gamecfg.passphrase(None) == gamecfg.passphrase(root) == ""
+    for ch, when in (("LIVE", 2000), ("PTU", 1000)):
+        profile = root / ch / gamecfg.PROFILE
+        profile.parent.mkdir(parents=True)
+        profile.write_text(f'<Attributes>\n <Attr name="GameTelemetryPassphrase" value="{ch}-a-b"/>\n</Attributes>')
+        (root / ch / "Game.log").write_text("")
+        os.utime(root / ch / "Game.log", (when, when))
+    assert gamecfg.passphrase(root) == "LIVE-a-b"
+    os.utime(root / "PTU" / "Game.log", (3000, 3000))
+    assert gamecfg.passphrase(root) == "PTU-a-b"
+    (root / "PTU" / gamecfg.PROFILE).write_text("<Attributes>")      # half written
+    assert gamecfg.passphrase(root) == ""

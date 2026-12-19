@@ -401,7 +401,7 @@ function renderChrome() {
   const on = game.channels.filter(ch => ch.enabled).map(ch => ch.channel);
   if (cs === 'auth') {
     banner.className = 'banner warn show';
-    banner.innerHTML = `<div class="msg">The game refused the telemetry passphrase${prefs.passphrase ? '' : ' (none set)'}. In Star Citizen open Settings and copy the <b>Game Telemetry Passphrase</b>, then paste it here. It changes when you regenerate it in game.</div>` +
+    banner.innerHTML = `<div class="msg">The app could not get a working telemetry passphrase from the game's settings. In Star Citizen open Settings and copy the <b>Game Telemetry Passphrase</b>, then paste it here.</div>` +
       `<input class="search" id="ppInput" style="width:240px;margin:0" placeholder="passphrase" value="${esc(prefs.passphrase)}"><button class="btn primary" data-savepp>Save</button>`;
   } else if (cs === 'waiting') {
     banner.className = 'banner info show';
@@ -422,7 +422,7 @@ function renderSettings() {
   document.getElementById('settingsBox').innerHTML = `<h3>Settings</h3>
     <div class="row"><span>Game folder<br><span class="sub">${esc(game.root || 'not found')}</span></span><button class="btn" data-pick>Change</button></div>
     ${game.channels.map(ch => `<div class="row"><span>Telemetry for ${esc(ch.channel)}</span>${ch.enabled ? '<span class="pill on">enabled</span>' : `<button class="btn" data-enable="${esc(ch.channel)}">Enable</button>`}</div>`).join('')}
-    <div class="row"><span>Telemetry passphrase<br><span class="sub">In game: Settings, Game Telemetry Passphrase</span></span><input class="search" style="width:220px;margin:0" data-pref="passphrase" placeholder="not set" value="${esc(prefs.passphrase)}"></div>
+    <div class="row"><span>Telemetry passphrase<br><span class="sub">Read from the game; only needed if that fails</span></span><input class="search" style="width:220px;margin:0" data-pref="passphrase" placeholder="not set" value="${esc(prefs.passphrase)}"></div>
     <div class="row"><span>Confirm dangerous actions (hold 1.5 s)</span><input type="checkbox" data-pref="confirm_danger" ${prefs.confirm_danger ? 'checked' : ''}></div>
     <div class="row"><span>Keep window on top</span><input type="checkbox" data-pref="on_top" ${prefs.on_top ? 'checked' : ''}></div>
     <div class="row"><span>Check for updates at start</span><input type="checkbox" data-pref="check_updates" ${prefs.check_updates ? 'checked' : ''}></div>

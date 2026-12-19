@@ -4,6 +4,9 @@ from datetime import datetime
 from app import gamecfg
 
 
+BOTH = "server.game.telemetry.enabled = 1\nserver.game.telemetry.trigger.actions.enabled = 1\n"
+
+
 def make_game(base, *chans):
     root = base / "StarCitizen"
     for ch in chans:
@@ -27,18 +30,20 @@ def test_channels_in_fixed_order(tmp_path):
 def test_enabled_reads_the_last_setting(tmp_path):
     ch = make_game(tmp_path, "PTU") / "PTU"
     assert not gamecfg.telemetry_enabled(ch)
-    (ch / "user.cfg").write_text("r_DisplayInfo = 2\nserver.game.telemetry.enabled = 1\n")
+    (ch / "user.cfg").write_text("r_DisplayInfo = 2\n" + BOTH)
     assert gamecfg.telemetry_enabled(ch)
-    (ch / "user.cfg").write_text("server.game.telemetry.enabled 1\nserver.game.telemetry.enabled=0\n")
+    (ch / "user.cfg").write_text(BOTH + "server.game.telemetry.enabled=0\n")
     assert not gamecfg.telemetry_enabled(ch)
-    (ch / "user.cfg").write_text("SERVER.GAME.TELEMETRY.ENABLED = true\n")
+    (ch / "user.cfg").write_text(BOTH.upper().replace("= 1", "true"))
     assert gamecfg.telemetry_enabled(ch)
+    (ch / "user.cfg").write_text("server.game.telemetry.enabled = 1\n")        # actions still off
+    assert not gamecfg.telemetry_enabled(ch)
 
 
 def test_enable_creates_user_cfg(tmp_path):
     ch = make_game(tmp_path, "LIVE") / "LIVE"
     assert gamecfg.enable_telemetry(ch)
-    assert (ch / "user.cfg").read_text() == gamecfg.LINE + "\n"
+    assert (ch / "user.cfg").read_text() == BOTH
     assert not list(ch.glob("*.bak"))
 
 
@@ -46,7 +51,7 @@ def test_enable_appends_keeps_other_lines_and_backs_up(tmp_path):
     ch = make_game(tmp_path, "LIVE") / "LIVE"
     (ch / "user.cfg").write_text("r_DisplayInfo = 2")
     assert gamecfg.enable_telemetry(ch, now=datetime(2026, 11, 22, 12, 0, 0))
-    assert (ch / "user.cfg").read_text() == "r_DisplayInfo = 2\n" + gamecfg.LINE + "\n"
+    assert (ch / "user.cfg").read_text() == "r_DisplayInfo = 2\n" + BOTH
     assert (ch / "user.cfg.20261122-120000.bak").read_text() == "r_DisplayInfo = 2"
 
 
@@ -54,9 +59,9 @@ def test_enable_replaces_an_off_setting_and_is_idempotent(tmp_path):
     ch = make_game(tmp_path, "PTU") / "PTU"
     (ch / "user.cfg").write_text("a = 1\nserver.game.telemetry.enabled = 0\nb = 2\n")
     assert gamecfg.enable_telemetry(ch)
-    assert (ch / "user.cfg").read_text() == "a = 1\n" + gamecfg.LINE + "\nb = 2\n"
+    assert (ch / "user.cfg").read_text() == "a = 1\nserver.game.telemetry.enabled = 1\nb = 2\nserver.game.telemetry.trigger.actions.enabled = 1\n"
     assert not gamecfg.enable_telemetry(ch)
-    assert (ch / "user.cfg").read_text().count("telemetry") == 1
+    assert (ch / "user.cfg").read_text().count("telemetry") == 2
 
 
 def test_status(tmp_path):

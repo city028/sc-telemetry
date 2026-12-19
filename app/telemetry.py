@@ -47,11 +47,13 @@ def to_dict(msg):
 
 class FrameBatcher:
     """Collects stream frames between pushes to the window: the newest of
-    each section, and every event (events are never dropped)."""
+    each section, and every event (events are never dropped). The game sends the
+    tracked contract's details only when they change, so the last ones are kept."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._latest, self._events = {}, []
+        self._contract = None
 
     def add(self, frame):
         with self._lock:
@@ -59,7 +61,18 @@ class FrameBatcher:
                 if key == "events":
                     self._events.extend(value.get("events", []))
                 else:
+                    if key == "actor":
+                        self._keep_contract(value)
                     self._latest[key] = value
+
+    def _keep_contract(self, actor):
+        contract = actor.get("state", {}).get("tracked_contract")
+        if contract is None:
+            self._contract = None
+        elif "details" in contract:
+            self._contract = contract["details"]
+        elif self._contract:
+            contract["details"] = self._contract
 
     def take(self):
         """Everything collected since the last take, or None."""
@@ -181,7 +194,7 @@ class GameClient:
         return to_dict(resp).get("actions", [])
 
     def trigger(self, action, hold_ms=None, timeout=CALL_TIMEOUT_S):
-        """{"status": "OK" | "UNKNOWN_ACTION" | ... | "UNAUTHENTICATED" | "UNREACHABLE", "message": str}"""
+        """{"status": "OK" | "UNKNOWN_ACTION" | ... | "UNAUTHENTICATED" | "ACTIONS_OFF" | "UNREACHABLE", "message": str}"""
         req = self.schema.TriggerRequest(action_name=action)
         if hold_ms:
             req.hold_ms = int(hold_ms)
@@ -190,6 +203,8 @@ class GameClient:
         except grpc.RpcError as exc:
             if exc.code() == grpc.StatusCode.UNAUTHENTICATED:
                 return {"status": "UNAUTHENTICATED", "message": exc.details() or ""}
+            if exc.code() == grpc.StatusCode.PERMISSION_DENIED:
+                return {"status": "ACTIONS_OFF", "message": exc.details() or ""}
             return {"status": "UNREACHABLE", "message": exc.code().name}
         data = to_dict(resp)
         status = data.get("status", STATUS_PREFIX + "UNSPECIFIED")

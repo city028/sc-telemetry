@@ -1,6 +1,13 @@
 # Session handover
 
-Last session: 2026-12-18.
+Last session: 2026-12-19.
+
+## 2026-12-19: v0.2.0 and v0.2.1
+
+- **0.2.0:** the passphrase is read from the game's `attributes.xml` (it is not in Game.log); the entered one is the fallback. Tested against the running LIVE game.
+- Cloud Imperium published the Star Citizen SDK and the StarDeck plugin on 18 Dec. Our schema matches theirs.
+- **0.2.1:** Enable also sets `server.game.telemetry.trigger.actions.enabled`; the tracked contract stays visible between changes; README has limits, data use and a contact, as the Developer Terms ask.
+- Not verified in game for 0.2.1: the "game actions are off" message and the contract panel (tested only against the fake game server).
 
 ## 2026-12-18: PTU 5.0.205 passphrase and new fields (branch `claude/project-thread-43xtu4`)
 
@@ -14,7 +21,7 @@ Last session: 2026-12-18.
 
 ## State
 
-- **SC Telemetry 0.1.0 is released:** https://github.com/city028/sc-telemetry/releases/tag/v0.1.0 (public repo, branch `main`).
+- **Releases:** https://github.com/city028/sc-telemetry/releases (public repo, branch `main`).
 - Installed on this PC in `%LocalAppData%\Programs\SC Telemetry`. Settings and log are in `%LocalAppData%\SC Telemetry`.
 - Local folder `Y:\sc-api` (NAS) is the repo. It needs a git `safe.directory` entry, which has been added.
 
@@ -38,7 +45,7 @@ Last session: 2026-12-18.
 ## Not verified
 
 - A real update (v0.1.0 → v0.1.1) on an installed copy.
-- Ship panels and lit buttons against real ship data in detail; units for speed, altitude, fuel and hull health.
+- Ship panels and lit buttons against real ship data in detail.
 - Whether Flashlight, Visor wipe and Emotes work while seated.
 
 ## Next steps

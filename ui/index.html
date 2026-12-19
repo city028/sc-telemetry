@@ -354,6 +354,7 @@ function explain(status) {
     UNKNOWN_ACTION: 'not known to this game version',
     FAILED: 'the game could not do it',
     UNAUTHENTICATED: 'wrong or missing passphrase (see Settings)',
+    ACTIONS_OFF: 'game actions are off: click Enable in Settings, then restart the game',
     UNREACHABLE: 'game not reachable',
   }[status] || 'unexpected answer';
 }
@@ -408,7 +409,7 @@ function renderChrome() {
     banner.innerHTML = `<div class="msg">Waiting for Star Citizen. Telemetry is enabled for ${esc(on.join(', '))}. If the game was already running when it was enabled, restart the game.</div>`;
   } else if (cs === 'disabled') {
     banner.className = 'banner warn show';
-    banner.innerHTML = `<div class="msg">Telemetry is not enabled. This adds <code>server.game.telemetry.enabled = 1</code> to the game's <code>user.cfg</code> (a backup is kept); restart Star Citizen afterwards.</div>` +
+    banner.innerHTML = `<div class="msg">Telemetry is not enabled. This turns on telemetry and game actions in the game's <code>user.cfg</code> (a backup is kept); restart Star Citizen afterwards.</div>` +
       game.channels.map((ch, i) => `<button class="btn ${i ? '' : 'primary'}" data-enable="${esc(ch.channel)}">Enable for ${esc(ch.channel)}</button>`).join('');
   } else if (cs === 'nogame') {
     banner.className = 'banner warn show';

@@ -47,6 +47,8 @@ def game(schema):
 
     @authed
     def trigger(req, ctx):
+        if req.action_name == "actions_off":
+            ctx.abort(grpc.StatusCode.PERMISSION_DENIED, "actions are off")
         resp = schema.TriggerResponse()
         resp.status = 1 if req.action_name == "toggle_flashlight" else 2    # OK / UNKNOWN_ACTION
         if req.HasField("hold_ms"):
@@ -106,6 +108,26 @@ def test_schema_has_the_dec_2026_fields(schema):
     assert d["actor"]["state"]["location"]["hierarchy"] == [{"id": "NyxStar", "display_name": "Nyx"}]
     assert d["vehicle"]["state"]["quantum_travel"]["state"] == "QUANTUM_TRAVEL_STATE_TRAVELING"
     assert d["game"]["state"] == "GAME_STATE_IN_GAME"
+
+
+def test_contract_details_are_kept_until_they_change_or_it_is_untracked():
+    def actor(contract=None):
+        return {"actor": {"state": {"tracked_contract": contract} if contract else {}}}
+
+    def title():
+        return batcher.take()["actor"]["state"].get("tracked_contract", {}).get("details", {}).get("title")
+
+    batcher = FrameBatcher()
+    batcher.add(actor({"revision": 3, "details": {"title": "Haul"}}))
+    batcher.add(actor({"revision": 3}))
+    assert title() == "Haul"
+    batcher.add(actor({"revision": 3}))         # also after a push
+    assert title() == "Haul"
+    batcher.add(actor({"revision": 4, "details": {"title": "Bounty"}}))
+    assert title() == "Bounty"
+    batcher.add(actor())
+    batcher.add(actor({"revision": 5}))
+    assert title() is None
 
 
 def test_stream_delivers_frames_and_status(schema, game):
@@ -175,6 +197,7 @@ def test_trigger_statuses(schema, game):
         assert client.trigger("toggle_flashlight") == {"status": "OK", "message": ""}
         assert client.trigger("nope")["status"] == "UNKNOWN_ACTION"
         assert client.trigger("v_invoke_ping", 500)["message"] == "held 500"
+        assert client.trigger("actions_off")["status"] == "ACTIONS_OFF"
     finally:
         client.stop()
 

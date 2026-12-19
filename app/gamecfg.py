@@ -1,8 +1,8 @@
 """Where Star Citizen is installed, whether telemetry is on in user.cfg, and
 the telemetry passphrase from the game's own settings.
 
-The game reads `server.game.telemetry.enabled = 1` from user.cfg only at
-startup, so enabling it here takes effect at the next game start.
+The game reads user.cfg only at startup, so enabling telemetry here takes effect
+at the next game start. Triggering actions is a second setting, off by default.
 """
 import re
 import shutil
@@ -13,8 +13,8 @@ from pathlib import Path
 
 CHANNELS = ("LIVE", "PTU", "EPTU", "TECH-PREVIEW", "HOTFIX")
 PROFILE = Path("user/client/0/Profiles/default/attributes.xml")     # the game's saved settings
-LINE = "server.game.telemetry.enabled = 1"
-_SETTING = re.compile(r"^\s*server\.game\.telemetry\.enabled\b\s*=?\s*(\S*)", re.IGNORECASE)
+SETTINGS = ("server.game.telemetry.enabled", "server.game.telemetry.trigger.actions.enabled")
+_SETTING = re.compile(r"^\s*(server\.game\.telemetry\.(?:trigger\.actions\.)?enabled)\b\s*=?\s*(\S*)", re.IGNORECASE)
 _SUBPATHS = (r"Program Files\Roberts Space Industries\StarCitizen",
              r"Roberts Space Industries\StarCitizen",
              r"Games\Roberts Space Industries\StarCitizen",
@@ -61,17 +61,17 @@ def _read(cfg):
 
 
 def telemetry_enabled(channel_dir):
-    """True when the last telemetry line in user.cfg sets it to 1 or true."""
-    value = None
+    """True when user.cfg sets both SETTINGS to 1 or true; the last line of each counts."""
+    values = {}
     for line in _read(Path(channel_dir) / "user.cfg").splitlines():
         m = _SETTING.match(line)
         if m:
-            value = m.group(1).lower()
-    return value in ("1", "true")
+            values[m.group(1).lower()] = m.group(2).lower()
+    return all(values.get(s) in ("1", "true") for s in SETTINGS)
 
 
 def enable_telemetry(channel_dir, now=None):
-    """Turn telemetry on in this channel's user.cfg. Any existing user.cfg is
+    """Turn telemetry and its actions on in this channel's user.cfg. Any existing user.cfg is
     copied to user.cfg.<timestamp>.bak first. Returns False if it was already on.
     Raises OSError if the file cannot be written."""
     cfg = Path(channel_dir) / "user.cfg"
@@ -81,11 +81,13 @@ def enable_telemetry(channel_dir, now=None):
     if cfg.exists():
         stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
         shutil.copy2(cfg, cfg.with_name(f"user.cfg.{stamp}.bak"))
-    lines = text.splitlines()
-    if any(_SETTING.match(line) for line in lines):
-        lines = [LINE if _SETTING.match(line) else line for line in lines]
-    else:
-        lines.append(LINE)
+    lines, found = text.splitlines(), set()
+    for i, line in enumerate(lines):
+        m = _SETTING.match(line)
+        if m:
+            found.add(m.group(1).lower())
+            lines[i] = f"{m.group(1).lower()} = 1"
+    lines += [f"{s} = 1" for s in SETTINGS if s not in found]
     cfg.write_text("\n".join(lines) + "\n", encoding="utf-8", errors="surrogateescape")
     return True
 

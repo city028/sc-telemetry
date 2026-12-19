@@ -12,7 +12,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.2.0"             # bump with the tag (vX.Y.Z); build.ps1 reads it
+VERSION = "0.2.1"             # bump with the tag (vX.Y.Z); build.ps1 reads it
 REPO = "city028/sc-telemetry"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases/latest"

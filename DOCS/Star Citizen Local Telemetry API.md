@@ -1,6 +1,8 @@
 # Star Citizen Local Telemetry API: Findings
 
-Nov 22, 2026 · CityGamer · updated Dec 18, 2026 for PTU 5.0.205
+Nov 22, 2026 · CityGamer · updated Dec 19, 2026 for 5.0.205
+
+> Cloud Imperium published official documentation on 18 Dec 2026: the [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk). Its schema is identical to the one recovered here. Where the two differ, follow the SDK.
 
 ## Overview
 
@@ -10,7 +12,7 @@ The API appears to be built for sim hardware and companion apps. The game log ta
 
 | Item | Value |
 | --- | --- |
-| How to enable | `server.game.telemetry.enabled = 1` in `user.cfg`, then restart the game |
+| How to enable | `server.game.telemetry.enabled = 1` in `user.cfg`, plus `server.game.telemetry.trigger.actions.enabled = 1` for actions, then restart the game; or the in-game options under Comms, FOIP, VR & Head Tracking |
 | Endpoint | `127.0.0.1:2942`, TCP, reachable only from the same PC |
 | Protocol | gRPC over plain HTTP/2, no TLS; since PTU 5.0.205 every call needs `authorization: Bearer <passphrase>` |
 | Service | `sc.game.telemetry.v1.GameTelemetryService` |
@@ -38,12 +40,13 @@ Tested on PTU 5.0.205.26720 (build 13461600). The descriptors were extracted aga
 
 ## Quick start
 
-One config line and a restart turn the API on; the log confirms it.
+Two config lines and a restart turn the API on; the log confirms it.
 
 1. Create or edit `user.cfg` in the game channel folder (for example `...\StarCitizen\PTU\user.cfg`) and add:
 
    ```
    server.game.telemetry.enabled = 1
+   server.game.telemetry.trigger.actions.enabled = 1
    ```
 2. Start the game. Setting it in the in-game console did not start the server in testing; it appears to be read only at startup.
 3. Check `Game.log` in the same folder for these lines:
@@ -223,22 +226,22 @@ The dashboard dims the ship panels when no ship data arrives, and shows "waiting
 
 ## Caveats and open questions
 
-This is an unofficial, undocumented feature, found in a test build; expect it to change.
+The API was found in a test build before Cloud Imperium documented it; expect it to change between patches.
 
 - **Build:** everything was found on PTU build 13248297 on 22 Nov 2026. Names, fields and the port may change before or after release to LIVE.
-- **Not announced:** the console variable came from leaked information. There is no official documentation, and the game's terms of service may limit how it can be used.
+- **Terms:** tools that connect to the game fall under the [Star Citizen Developer Terms](https://github.com/cig-oss/starcitizen-sdk/blob/main/LICENSE): free of charge, every action started by the player, telemetry kept on the player's PC, no game artwork.
 - **Ship data not yet seen:** only the actor frame has been observed live (on foot). Vehicle, weapons, events, force-feedback and turret frames are known from the schema but not yet confirmed with real data.
-- **Units unknown:** speed, altitude, fuel, hull health and shield values have no units in the schema. The dashboard assumes m/s, metres and °C, as the game HUD uses; fuel, hull and shields are shown raw.
-- **Action limits untested:** when `RATE_LIMITED`, `FILTERED` and `MAP_INACTIVE` occur has not been measured.
+- **Units** (from the SDK): speed in m/s, altitude in metres, temperature in °C, atmospheric density in kg/m³; fuel, hull and shields run from 0 to 1.
+- **Action limits** (from the SDK): `RATE_LIMITED` when the same action is sent again within 200 ms or a hold of it is still active; `FILTERED` when the game blocks the action, for example in a cutscene or with a menu open. With actions off, the call fails with `PERMISSION_DENIED`.
 - **Security:** while enabled, any program on the PC that has the passphrase can read the character's state and trigger actions, including self-destruct.
 
 ### Open questions
 
 - [ ] Confirm vehicle, weapons and event frames with real data while flying
-- [ ] Confirm units for speed, altitude, fuel, hull health and shields
-- [ ] Measure the rate limit for `TriggerGameAction`
+- [x] Confirm units for speed, altitude, fuel, hull health and shields
+- [x] Measure the rate limit for `TriggerGameAction`
 - [ ] Check whether the stream rate changes in a ship (about 19 per second on foot)
-- [ ] Check whether the API appears on LIVE builds
+- [x] Check whether the API appears on LIVE builds (yes, 5.0.205)
 - [ ] See quantum travel and tracked-contract data live
 
 ## Appendix: recovered .proto files

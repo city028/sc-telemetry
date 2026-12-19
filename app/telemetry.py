@@ -2,7 +2,7 @@
 
 The game only runs it with `server.game.telemetry.enabled = 1` in user.cfg.
 Since PTU 5.0.205 every call needs `authorization: Bearer <passphrase>`; the
-passphrase is in the game's settings (Game Telemetry Passphrase).
+passphrase is in the game's settings (Game Telemetry Passphrase), read by gamecfg.
 Message types come from the descriptors extracted from StarCitizen.exe
 (proto/*.desc), so no generated code is needed. Nothing here touches a window.
 """
@@ -77,12 +77,15 @@ class GameClient:
     """Keeps a TelemetryStream open, reconnecting every RETRY_S seconds, and
     makes the one-off action calls. on_frame(dict) gets each stream message;
     on_status(str) gets "connected" / "disconnected" / "unauthenticated"
-    changes. Both are called from the stream thread."""
+    changes. Both are called from the stream thread. find_passphrase() gives the
+    game's own passphrase; the entered one is tried when that is empty or refused."""
 
-    def __init__(self, schema, on_frame, on_status, target=TARGET, retry=RETRY_S, passphrase=""):
+    def __init__(self, schema, on_frame, on_status, target=TARGET, retry=RETRY_S, passphrase="",
+                 find_passphrase=lambda: ""):
         self.schema, self.on_frame, self.on_status = schema, on_frame, on_status
         self.target, self.retry = target, retry
-        self.passphrase = passphrase or ""
+        self.passphrase = self._entered = passphrase or ""
+        self._find_passphrase, self._refused = find_passphrase, None
         self.status = "disconnected"
         self._stop = threading.Event()
         self._call = None
@@ -116,10 +119,15 @@ class GameClient:
         return (("authorization", "Bearer " + self.passphrase),)
 
     def set_passphrase(self, passphrase):
-        """Use a new passphrase: the stream reconnects with it."""
-        self.passphrase = passphrase or ""
+        """A newly entered passphrase: the stream reconnects."""
+        self._entered, self._refused = passphrase or "", None
         if self._call:
             self._call.cancel()
+
+    def _pick_passphrase(self):
+        """The game's own, else the entered one, skipping the one just refused."""
+        known = [p for p in (self._find_passphrase(), self._entered) if p]
+        self.passphrase = next((p for p in known if p != self._refused), known[0] if known else "")
 
     def _run(self):
         while not self._stop.is_set():
@@ -127,6 +135,7 @@ class GameClient:
             ended = "disconnected"
             try:
                 grpc.channel_ready_future(channel).result(timeout=self.retry)
+                self._pick_passphrase()
                 stream = channel.unary_stream(
                     SERVICE + "TelemetryStream",
                     request_serializer=self.schema.StreamRequest.SerializeToString,
@@ -140,6 +149,7 @@ class GameClient:
             except grpc.RpcError as exc:
                 if exc.code() == grpc.StatusCode.UNAUTHENTICATED:
                     ended = "unauthenticated"
+                    self._refused = self.passphrase
                 elif not self._stop.is_set():
                     log.info("stream ended: %s", exc.code().name)
             except Exception:

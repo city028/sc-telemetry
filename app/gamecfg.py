@@ -1,4 +1,5 @@
-"""Where Star Citizen is installed, and whether telemetry is on in user.cfg.
+"""Where Star Citizen is installed, whether telemetry is on in user.cfg, and
+the telemetry passphrase from the game's own settings.
 
 The game reads `server.game.telemetry.enabled = 1` from user.cfg only at
 startup, so enabling it here takes effect at the next game start.
@@ -6,10 +7,12 @@ startup, so enabling it here takes effect at the next game start.
 import re
 import shutil
 import string
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
 CHANNELS = ("LIVE", "PTU", "EPTU", "TECH-PREVIEW", "HOTFIX")
+PROFILE = Path("user/client/0/Profiles/default/attributes.xml")     # the game's saved settings
 LINE = "server.game.telemetry.enabled = 1"
 _SETTING = re.compile(r"^\s*server\.game\.telemetry\.enabled\b\s*=?\s*(\S*)", re.IGNORECASE)
 _SUBPATHS = (r"Program Files\Roberts Space Industries\StarCitizen",
@@ -90,3 +93,24 @@ def enable_telemetry(channel_dir, now=None):
 def status(root):
     """[{"channel": "LIVE", "enabled": bool}, ...] for each installed channel."""
     return [{"channel": ch, "enabled": telemetry_enabled(Path(root) / ch)} for ch in channels(root)]
+
+
+def _last_run(channel_dir):
+    """When Game.log was last written: the running game keeps writing to it."""
+    try:
+        return (channel_dir / "Game.log").stat().st_mtime
+    except OSError:
+        return 0
+
+
+def passphrase(root):
+    """The Game Telemetry Passphrase of the channel that ran last, or "". Each
+    channel has its own; Game.log says when one is made but not what it is."""
+    if not root:
+        return ""
+    channel = max((Path(root) / ch for ch in channels(root)), key=_last_run)
+    try:
+        attr = ET.parse(channel / PROFILE).find("Attr[@name='GameTelemetryPassphrase']")
+    except (OSError, ET.ParseError):        # no profile yet, or the game is writing it
+        return ""
+    return attr.get("value", "") if attr is not None else ""

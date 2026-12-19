@@ -137,6 +137,19 @@ def test_wrong_passphrase_is_reported_then_fixed(schema, game):
         client.stop()
 
 
+@pytest.mark.parametrize("found, entered", [(PASS, "old"), ("old", PASS), ("", PASS)])
+def test_found_passphrase_first_then_the_entered_one(schema, game, found, entered):
+    frames = []
+    client = GameClient(schema, frames.append, lambda s: None, target=game, retry=0.1,
+                        passphrase=entered, find_passphrase=lambda: found)
+    client.start()
+    try:
+        assert wait_for(lambda: frames)
+        assert client.passphrase == PASS
+    finally:
+        client.stop()
+
+
 def test_stream_reconnects_after_the_game_ends_it(schema, game):
     frames = []
     client = GameClient(schema, frames.append, lambda s: None, target=game, retry=0.1, passphrase=PASS)

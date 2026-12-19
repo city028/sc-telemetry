@@ -9,7 +9,7 @@ from pathlib import Path
 
 import webview
 
-from app import settings, telemetry, updater
+from app import gamecfg, settings, telemetry, updater
 from app.api import Api
 
 MUTEX_NAME = "Local\\sc-telemetry"      # installer/sc-telemetry.iss waits on this
@@ -57,7 +57,9 @@ def main():
         js(f"window.onStatus({json.dumps({'connected': status == 'connected', 'status': status})})")
 
     client = telemetry.GameClient(telemetry.Schema(HERE / "proto"), batcher.add, on_status,
-                                  passphrase=prefs.get("passphrase"))
+                                  passphrase=prefs.get("passphrase"),
+                                  find_passphrase=lambda: gamecfg.passphrase(
+                                      gamecfg.find_root(prefs.get("game_dir"))))
 
     def push_loop():
         while window is not None:

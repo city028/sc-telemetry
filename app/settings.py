@@ -11,7 +11,7 @@ DEFAULTS = {
     "confirm_danger": True,     # eject / self-destruct need a 1.5 s hold
     "on_top": False,            # keep the window above the game
     "check_updates": True,      # look for a new release at start
-    "passphrase": "",           # in game: Settings, Game Telemetry Passphrase
+    "passphrase": "",           # fallback: normally read from the game's own settings
 }
 
 
